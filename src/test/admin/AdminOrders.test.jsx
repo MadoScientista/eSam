@@ -68,8 +68,7 @@ describe("AdminOrders", () => {
 
         render(<AdminOrders />)
 
-        expect(await screen.findByText("Error de red")).toBeInTheDocument()
-        expect(screen.getByText("No fue posible mostrar las órdenes.")).toBeInTheDocument()
+        expect(await screen.findByText("No pudimos cargar las órdenes")).toBeInTheDocument()
     })
 
     it("Confirma un cambio de estado exitoso", async () => {

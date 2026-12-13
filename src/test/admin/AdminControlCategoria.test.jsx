@@ -87,6 +87,6 @@ describe("AdminControlCategoria", () => {
 
         renderControl(admin)
 
-        expect(await screen.findByText("Fallo categorías")).toBeInTheDocument()
+        expect(await screen.findByText("No pudimos cargar las categorías")).toBeInTheDocument()
     })
 })

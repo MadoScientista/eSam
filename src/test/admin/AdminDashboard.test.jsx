@@ -69,7 +69,7 @@ describe("AdminDashboard", () => {
 
         renderDashboard({ id: 1, rol: "admin" })
 
-        expect(await screen.findByText("El servidor devolvió un formato de datos inesperado.")).toBeInTheDocument()
+        expect(await screen.findByText("No pudimos cargar el resumen del panel")).toBeInTheDocument()
     })
 
     it("Muestra guiones mientras carga el resumen", () => {

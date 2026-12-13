@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { ProductCardH } from "../components/ProductCardH"
 import { ProductCarousel } from "../components/ProductCarousel"
+import { AlertMessage } from "../components/AlertMessage"
+import { EmptyState } from "../components/EmptyState"
+import { ErrorState } from "../components/ErrorState"
 import { useCart } from "../context/cartContext"
 import { obtenerProductos } from "../services/productoService"
 import { formatearPrecio } from "../utils/moneda"
 import { categoriaMasPresente, productosRecomendados, stockDisponible } from "../utils/producto"
 import { useAuth, tieneRol } from "../context/authContext"
-import { AlertMessage } from "../components/AlertMessage"
 
 export function Cart(){
 
@@ -16,20 +18,23 @@ export function Cart(){
     const navigate = useNavigate()
     const [products, setProducts ] = useState([])
     const [mensaje, setMensaje] = useState(null)
+    const [errorProductos, setErrorProductos] = useState(null)
 
-    
+    const cargarProductos = useCallback(async () => {
+        setErrorProductos(null)
+
+        try{
+            const data = await obtenerProductos()
+            setProducts(data)
+        }catch(error){
+            console.error("Error al cargar productos", error)
+            setErrorProductos(error)
+        }
+    }, [])
+
     useEffect(()=>{
-        const cargarProductos = async () => {
-            try{
-                const data = await obtenerProductos()
-                setProducts(data)
-            }catch(error){
-                console.error("Error al cargar productos", error)
-            }
-        }
         cargarProductos()
-        }
-    ,[])
+    },[cargarProductos])
 
 
     let nProducts = 0
@@ -77,7 +82,11 @@ export function Cart(){
                 <div className="row g-4">
                     <div className="col-lg-8">
                         {cart.length === 0 ? (
-                            <p>No hay productos en el carrito.</p>
+                            <EmptyState
+                                icono="bi-cart"
+                                titulo="Tu carrito está vacío"
+                                mensaje="No hay productos en el carrito."
+                            />
                         ) : cart.map((item)=>{
                             return (
                                 <div key={item.product.idProducto}>
@@ -119,14 +128,27 @@ export function Cart(){
                     </div>
                 </div>
             </div>
-            {relacionados.length > 0 && <>
-                <h3 className="mb-4">
-                    {cart.length === 0 ? "Productos que podrían interesarte" : "Productos relacionados"}
-                </h3>
+            {errorProductos ? (
                 <div className="mb-5">
-                    <ProductCarousel products={relacionados}/>
+                    <h3 className="mb-4">Productos que podrían interesarte</h3>
+                    <ErrorState
+                        compact
+                        error={errorProductos}
+                        contexto="cargar-productos"
+                        operacion="leer"
+                        onRetry={cargarProductos}
+                    />
                 </div>
-            </>}
+            ) : relacionados.length > 0 && (
+                <>
+                    <h3 className="mb-4">
+                        {cart.length === 0 ? "Productos que podrían interesarte" : "Productos relacionados"}
+                    </h3>
+                    <div className="mb-5">
+                        <ProductCarousel products={relacionados}/>
+                    </div>
+                </>
+            )}
         </div>
     )
 }

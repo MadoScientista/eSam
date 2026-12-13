@@ -130,7 +130,7 @@ describe("Category", () => {
         // Promise.all rechaza con el primer error; la página lo muestra en la
         // alerta y lo reporta por consola. Se restaura el spy al final.
         await screen.findByRole("alert")
-        expect(screen.getByRole("alert")).toHaveTextContent("backend caído")
+        expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cargar las categorías")
         expect(consoleSpy).toHaveBeenCalledWith("Error al cargar categorias", error)
         consoleSpy.mockRestore()
     })

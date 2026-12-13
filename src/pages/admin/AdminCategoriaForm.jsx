@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { AlertMessage } from "../../components/AlertMessage"
+import { ErrorState } from "../../components/ErrorState"
 import { ConfirmModal } from "../../components/ConfirmModal"
 import { CategoriaImagenAdmin } from "../../components/CategoriaImagenAdmin"
 import { obtenerCategorias, crearCategoria, actualizarCategoria, eliminarCategoria } from "../../services/categoriaService"
+import { clasificarError, mensajeValidacion } from "../../utils/clasificarError"
 import { validarNombreCategoria } from "../../utils/categoria"
 
 export function AdminCategoriaForm() {
@@ -22,20 +24,23 @@ export function AdminCategoriaForm() {
     const [accion, setAccion] = useState(null)
     const [eliminado, setEliminado] = useState(false)
     const [cargando, setCargando] = useState(false)
+    const [errorCarga, setErrorCarga] = useState(null)
+
+    const cargarCategorias = useCallback(async () => {
+        setErrorCarga(null)
+
+        try {
+            const data = await obtenerCategorias()
+            setCategorias(Array.isArray(data) ? data : [])
+        } catch (error) {
+            console.error("Error al cargar categorías", error)
+            setErrorCarga(error)
+        }
+    }, [])
 
     useEffect(() => {
-        const cargarCategorias = async () => {
-            try {
-                const data = await obtenerCategorias()
-                setCategorias(Array.isArray(data) ? data : [])
-            } catch (error) {
-                console.error("Error al cargar categorías", error)
-                setMensajeAlerta({ type: "danger", message: error?.message || "No se pudieron cargar las categorías." })
-            }
-        }
-
         cargarCategorias()
-    }, [])
+    }, [cargarCategorias])
 
     const propia = categorias.find((c) => String(c.idCategoria) === String(idCategoria))
 
@@ -122,14 +127,6 @@ export function AdminCategoriaForm() {
         setMostrarConfirmacion(true)
     }
 
-    const mensajeError = (error, porDefecto) => {
-        const detalles = error?.errores
-            ?.map(({ campo, mensaje }) => `${campo}: ${mensaje}`)
-            .join(" ")
-
-        return detalles || error?.message || porDefecto
-    }
-
     const handleConfirmar = async () => {
         setCargando(true)
         try {
@@ -165,11 +162,15 @@ export function AdminCategoriaForm() {
             setMostrarConfirmacion(false)
         } catch (error) {
             console.error("Error al guardar categoría", error)
+            const contexto = {
+                contexto: accion === "eliminar" ? "eliminar-categoria" : "guardar-categoria",
+                operacion: "escribir"
+            }
+            const clasificado = clasificarError(error, contexto)
             setMensajeAlerta({
                 type: "danger",
-                message: accion === "eliminar"
-                    ? mensajeError(error, "No se pudo eliminar la categoría.")
-                    : mensajeError(error, "No se pudo guardar la categoría.")
+                titulo: clasificado.titulo,
+                message: mensajeValidacion(error, contexto)
             })
             setMostrarConfirmacion(false)
         } finally {
@@ -188,6 +189,15 @@ export function AdminCategoriaForm() {
         <>
         <div className="container" style={{ maxWidth: "40rem" }}>
             <h2 className="mb-4">{esEdicion ? `Editar categoría id: ${idCategoria}` : "Nueva Categoría"}</h2>
+
+            {errorCarga && (
+                <ErrorState
+                    error={errorCarga}
+                    contexto="cargar-categorias"
+                    operacion="leer"
+                    onRetry={cargarCategorias}
+                />
+            )}
 
             <form className="esam-form-card p-5" onSubmit={handleSubmit}>
                 <div className="mb-3">
@@ -246,7 +256,7 @@ export function AdminCategoriaForm() {
             </form>
 
             <div className="mt-3 mb-3">
-                <AlertMessage type={mensajeAlerta?.type} message={mensajeAlerta?.message} onClose={() => setMensajeAlerta(null)} />
+                <AlertMessage type={mensajeAlerta?.type} titulo={mensajeAlerta?.titulo} message={mensajeAlerta?.message} onClose={() => setMensajeAlerta(null)} />
             </div>
 
             {

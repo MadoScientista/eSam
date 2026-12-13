@@ -303,7 +303,7 @@ describe("Checkout", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "Pagar" }))
 
-        expect(await screen.findByText("Error de red")).toBeInTheDocument()
+        expect(await screen.findByText("No pudimos crear tu pedido")).toBeInTheDocument()
     })
 
     it("Muestra error si falla la carga inicial de datos de checkout", async () => {
@@ -314,6 +314,6 @@ describe("Checkout", () => {
 
         renderCheckout()
 
-        expect(await screen.findByText("Fallo al obtener direcciones")).toBeInTheDocument()
+        expect(await screen.findByText("No pudimos cargar tus direcciones")).toBeInTheDocument()
     })
 })

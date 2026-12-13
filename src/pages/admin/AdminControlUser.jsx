@@ -1,29 +1,31 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { UsersTable } from "../../components/UsersTable"
 import { TableCard } from "../../components/TableCard"
-import { AlertMessage } from "../../components/AlertMessage"
+import { ErrorState } from "../../components/ErrorState"
 import { obtenerUsuarios } from "../../services/usuarioService"
 
 export function AdminControlUser() {
     const navigate = useNavigate()
     const [users, setUsers] = useState([])
     const [busqueda, setBusqueda] = useState("")
-    const [mensajeAlerta, setMensajeAlerta] = useState(null)
+    const [errorCarga, setErrorCarga] = useState(null)
+
+    const cargarUsuarios = useCallback(async () => {
+        setErrorCarga(null)
+
+        try {
+            const data = await obtenerUsuarios()
+            setUsers(data)
+        } catch (error) {
+            console.error("Error al cargar usuarios", error)
+            setErrorCarga(error)
+        }
+    }, [])
 
     useEffect(() => {
-        const cargarUsuarios = async () => {
-            try {
-                const data = await obtenerUsuarios()
-                setUsers(data)
-            } catch (error) {
-                console.error("Error al cargar usuarios", error)
-                setMensajeAlerta({ type: "danger", message: error?.message || "No se pudieron cargar los usuarios." })
-            }
-        }
-
         cargarUsuarios()
-    }, [])
+    }, [cargarUsuarios])
 
     const handleClick = (id) => {
         navigate(`${id}`)
@@ -48,25 +50,34 @@ export function AdminControlUser() {
                     Nuevo usuario
                 </button>
             </div>
-            <AlertMessage type={mensajeAlerta?.type} message={mensajeAlerta?.message} onClose={() => setMensajeAlerta(null)} />
-            <TableCard
-                title="Todos los usuarios"
-                subtitle="Listado de usuarios registrados"
-                toolbar={
-                    <div className="input-group" style={{ maxWidth: "25rem" }}>
-                        <span className="input-group-text border-black"><i className="bi bi-search"></i></span>
-                        <input
-                            type="text"
-                            className="form-control border-black"
-                            placeholder="Buscar por nombre, correo, rol o ID"
-                            value={busqueda}
-                            onChange={(e) => setBusqueda(e.target.value)}
-                        />
-                    </div>
-                }
-            >
-                <UsersTable dataUser={filtrados} handleClick={handleClick} />
-            </TableCard>
+
+            {errorCarga ? (
+                <ErrorState
+                    error={errorCarga}
+                    contexto="cargar-usuarios"
+                    operacion="leer"
+                    onRetry={cargarUsuarios}
+                />
+            ) : (
+                <TableCard
+                    title="Todos los usuarios"
+                    subtitle="Listado de usuarios registrados"
+                    toolbar={
+                        <div className="input-group" style={{ maxWidth: "25rem" }}>
+                            <span className="input-group-text border-black"><i className="bi bi-search"></i></span>
+                            <input
+                                type="text"
+                                className="form-control border-black"
+                                placeholder="Buscar por nombre, correo, rol o ID"
+                                value={busqueda}
+                                onChange={(e) => setBusqueda(e.target.value)}
+                            />
+                        </div>
+                    }
+                >
+                    <UsersTable dataUser={filtrados} handleClick={handleClick} />
+                </TableCard>
+            )}
         </>
     )
 }

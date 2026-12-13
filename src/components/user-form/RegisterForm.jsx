@@ -2,8 +2,10 @@ import { useNavigate } from "react-router-dom"
 import { useUsuarioForm } from "../../hooks/useUsuarioForm"
 import { useAuth } from "../../context/authContext"
 import { crearUsuario, crearUsuarioAdmin, actualizarUsuario, actualizarPerfil } from "../../services/usuarioService"
+import { clasificarError, mensajeValidacion } from "../../utils/clasificarError"
 import { CamposUsuario } from "./CamposUsuario"
 import { AlertMessage } from "../AlertMessage"
+import { ErrorState } from "../ErrorState"
 
 export function RegisterForm({ idUsuario, esAdmin = false, wideLayout = false }) {
 
@@ -19,6 +21,8 @@ export function RegisterForm({ idUsuario, esAdmin = false, wideLayout = false })
         comunas,
         mensajeAlerta,
         setMensajeAlerta,
+        errorCarga,
+        reintentarCarga,
         handleChange,
         handleChangeRut,
         construirPayload,
@@ -52,7 +56,16 @@ export function RegisterForm({ idUsuario, esAdmin = false, wideLayout = false })
             }
         } catch (error) {
             console.error("Error al guardar usuario", error)
-            setMensajeAlerta({ type: "danger", message: error?.message || "No se pudo guardar el usuario." })
+            const contexto = esEdicion ? (esPropio ? "guardar-perfil" : "guardar-usuario") : "guardar-usuario"
+            const clasificado = clasificarError(error, {
+                contexto,
+                operacion: "escribir"
+            })
+            setMensajeAlerta({
+                type: "danger",
+                titulo: clasificado.titulo,
+                message: mensajeValidacion(error, { contexto, operacion: "escribir" })
+            })
         }
     }
 
@@ -92,6 +105,16 @@ export function RegisterForm({ idUsuario, esAdmin = false, wideLayout = false })
                     comunas={comunas}
                 />
 
+                {errorCarga && (
+                    <ErrorState
+                        compact
+                        error={errorCarga.error}
+                        contexto={errorCarga.contexto}
+                        operacion="leer"
+                        onRetry={reintentarCarga}
+                    />
+                )}
+
                 <div className="mt-4 d-flex justify-content-between align-items-center">
                     <button type="submit" className="btn btn-dark">
                         {esEdicion ? "Guardar Perfil" : "Registrar"}
@@ -99,7 +122,7 @@ export function RegisterForm({ idUsuario, esAdmin = false, wideLayout = false })
                 </div>
 
                 <div className="mt-3">
-                    <AlertMessage type={mensajeAlerta?.type} message={mensajeAlerta?.message} onClose={() => setMensajeAlerta(null)} />
+                    <AlertMessage type={mensajeAlerta?.type} titulo={mensajeAlerta?.titulo} message={mensajeAlerta?.message} onClose={() => setMensajeAlerta(null)} />
                 </div>
             </form>
         </div>

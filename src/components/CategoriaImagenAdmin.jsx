@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { subirImagenCategoria, eliminarImagenCategoria } from "../services/categoriaService"
 import { validarImagenCategoria } from "../utils/categoria"
+import { clasificarError, mensajeValidacion } from "../utils/clasificarError"
 import { AlertMessage } from "./AlertMessage"
 import { ConfirmModal } from "./ConfirmModal"
 
@@ -34,7 +35,9 @@ export function CategoriaImagenAdmin({ idCategoria, imagenUrl, onSincronizar }) 
             setMensajeAlerta({type: "success", message: "Imagen de portada actualizada correctamente."})
         }catch(error){
             console.error("Error al subir imagen de la categoría", error)
-            setMensajeAlerta({type: "danger", message: error?.message || "No se pudo subir la imagen."})
+            const contexto = { contexto: "subir-imagen", operacion: "escribir" }
+            const clasificado = clasificarError(error, contexto)
+            setMensajeAlerta({type: "danger", titulo: clasificado.titulo, message: mensajeValidacion(error, contexto)})
         }finally{
             setCargando(false)
         }
@@ -51,7 +54,9 @@ export function CategoriaImagenAdmin({ idCategoria, imagenUrl, onSincronizar }) 
             setMensajeAlerta({type: "success", message: "Imagen de portada eliminada correctamente."})
         }catch(error){
             console.error("Error al eliminar imagen de la categoría", error)
-            setMensajeAlerta({type: "danger", message: error?.message || "No se pudo eliminar la imagen."})
+            const contexto = { contexto: "eliminar-imagen", operacion: "escribir" }
+            const clasificado = clasificarError(error, contexto)
+            setMensajeAlerta({type: "danger", titulo: clasificado.titulo, message: mensajeValidacion(error, contexto)})
         }finally{
             setCargando(false)
         }
@@ -102,7 +107,7 @@ export function CategoriaImagenAdmin({ idCategoria, imagenUrl, onSincronizar }) 
             }
 
             <div className="mt-3">
-                <AlertMessage type={mensajeAlerta?.type} message={mensajeAlerta?.message} onClose={()=>setMensajeAlerta(null)}/>
+                <AlertMessage type={mensajeAlerta?.type} titulo={mensajeAlerta?.titulo} message={mensajeAlerta?.message} onClose={()=>setMensajeAlerta(null)}/>
             </div>
         </div>
 

@@ -6,8 +6,10 @@ import { obtenerCategorias } from "../../services/categoriaService"
 import { ConfirmModal } from "../../components/ConfirmModal"
 import { CategoriasSelector } from "../../components/CategoriasSelector"
 import { AlertMessage } from "../../components/AlertMessage"
+import { ErrorState } from "../../components/ErrorState"
 import { formatearPrecio } from "../../utils/moneda"
 import { imagenPrincipalProducto } from "../../utils/producto"
+import { clasificarError, mensajeValidacion } from "../../utils/clasificarError"
 import { tieneRol, useAuth } from "../../context/authContext"
 
 export function AdminProductForm(){
@@ -23,6 +25,8 @@ export function AdminProductForm(){
     const [accion, setAccion] = useState(null)
     const [mensajeAlerta, setMensajeAlerta] = useState(null)
     const [cargando, setCargando] = useState(false)
+    const [errorCarga, setErrorCarga] = useState(null)
+    const [intentoCarga, setIntentoCarga] = useState(0)
 
     const [mensajeFormulario, setMensajeFormulario] = useState("")
     const [marcas, setMarcas] = useState([])
@@ -47,14 +51,22 @@ export function AdminProductForm(){
 
     const esEdicion = Boolean(idProducto)
 
+    const reintentarCarga = () => setIntentoCarga((valor) => valor + 1)
+
+    const registrarErrorCarga = (error, contexto) => {
+        setErrorCarga({ error, contexto })
+    }
+
     // Cargar marcas y categorías al montar. Las categorías requieren token.
     useEffect(()=>{
         const cargarMarcas = async ()=>{
             try{
                 const data = await obtenerMarcas()
                 setMarcas(data)
+                setErrorCarga((actual) => actual?.contexto === "cargar-marcas" ? null : actual)
             }catch(error){
                 console.error("Error al cargar marcas", error)
+                registrarErrorCarga(error, "cargar-marcas")
             }
         }
         cargarMarcas()
@@ -63,49 +75,54 @@ export function AdminProductForm(){
             try{
                 const data = await obtenerCategorias()
                 setCategorias(data)
+                setErrorCarga((actual) => actual?.contexto === "cargar-categorias" ? null : actual)
             }catch(error){
                 console.error("Error al cargar categorías", error)
+                registrarErrorCarga(error, "cargar-categorias")
             }
         }
         cargarCategorias()
-    },[])
+    },[intentoCarga])
 
     // En caso de existir un idProducto en la ruta
-    // carga los datos en el formulario (espera a que marcas estén cargadas)
+    // carga los datos en el formulario. No espera a las marcas: un fallo en esa
+    // consulta no debe dejar la edición vacía.
     useEffect(()=>{
-        if(idProducto && marcas.length > 0){
-            const cargarProducto = async ()=>{
-                try{
-                    const data = await obtenerProductoPorId(idProducto)
+        if(!idProducto) return
 
-                    const imagenesData = Array.isArray(data.imagenes) ? data.imagenes : []
+        const cargarProducto = async ()=>{
+            try{
+                const data = await obtenerProductoPorId(idProducto)
 
-                    setFormulario({
-                        sku: data.sku ?? "",
-                        nombre: data.nombre ?? "",
-                        descripcion: data.descripcion ?? "",
-                        precio: data.precio ?? "",
-                        stock: data.stock ?? "",
-                        idMarca: data.marcaDetalle?.idMarca ?? data.idMarca ?? "",
-                        idCategorias: data.categorias?.map(c => c.idCategoria) ?? data.idCategorias ?? [],
-                        imagenes: imagenesData
-                    })
-                    setImagenesExistentes(imagenesData.map(img => ({ ...img, marcadaEliminar: false })))
-                    setImagenesLocales([])
-                    const portadaExistente = imagenesData.find(img => img.principal === true)
-                    if (portadaExistente) {
-                        setPortadaPendiente({ tipo: 'existente', valor: portadaExistente.idImagenProducto })
-                    } else {
-                        setPortadaPendiente({ tipo: null, valor: null })
-                    }
-                }catch(error){
-                    console.error("Error al cargar producto", error)
-                    setMensajeAlerta({type: "danger", message: error?.message || "No se pudo cargar el producto."})
+                const imagenesData = Array.isArray(data.imagenes) ? data.imagenes : []
+
+                setFormulario({
+                    sku: data.sku ?? "",
+                    nombre: data.nombre ?? "",
+                    descripcion: data.descripcion ?? "",
+                    precio: data.precio ?? "",
+                    stock: data.stock ?? "",
+                    idMarca: data.marcaDetalle?.idMarca ?? data.idMarca ?? "",
+                    idCategorias: data.categorias?.map(c => c.idCategoria) ?? data.idCategorias ?? [],
+                    imagenes: imagenesData
+                })
+                setImagenesExistentes(imagenesData.map(img => ({ ...img, marcadaEliminar: false })))
+                setImagenesLocales([])
+                const portadaExistente = imagenesData.find(img => img.principal === true)
+                if (portadaExistente) {
+                    setPortadaPendiente({ tipo: 'existente', valor: portadaExistente.idImagenProducto })
+                } else {
+                    setPortadaPendiente({ tipo: null, valor: null })
                 }
+                setErrorCarga((actual) => actual?.contexto === "cargar-producto" ? null : actual)
+            }catch(error){
+                console.error("Error al cargar producto", error)
+                registrarErrorCarga(error, "cargar-producto")
             }
-            cargarProducto()
         }
-    },[idProducto, marcas])
+
+        cargarProducto()
+    },[idProducto, intentoCarga])
 
     // Limpiar previews de imágenes locales al desmontar o cambiar
     useEffect(() => {
@@ -452,12 +469,17 @@ export function AdminProductForm(){
             setMostrarConfirmacion(false)
         }catch(error){
             console.error("Error al guardar producto", error)
-            setMensajeAlerta({
-                type: "danger",
-                message: accion === "eliminar"
-                    ? error?.message || "No se pudo eliminar el producto."
-                    : error?.message || "No se pudo guardar el producto."
-            })
+
+            if (accion === "eliminar") {
+                const contexto = { contexto: "eliminar-producto", operacion: "escribir" }
+                const clasificado = clasificarError(error, contexto)
+                setMensajeAlerta({ type: "danger", titulo: clasificado.titulo, message: mensajeValidacion(error, contexto) })
+            } else {
+                const contexto = { contexto: "guardar-producto", operacion: "escribir" }
+                const clasificado = clasificarError(error, contexto)
+                setMensajeAlerta({ type: "danger", titulo: clasificado.titulo, message: mensajeValidacion(error, contexto) })
+            }
+
             setMostrarConfirmacion(false)
         }finally{
             setCargando(false)
@@ -481,6 +503,15 @@ export function AdminProductForm(){
                 ? <h2 className="mb-4">Detalle producto id: {idProducto}</h2>
                 : <h2 className="mb-4">Nuevo Producto</h2>
             }
+
+            {errorCarga && (
+                <ErrorState
+                    error={errorCarga.error}
+                    contexto={errorCarga.contexto}
+                    operacion="leer"
+                    onRetry={reintentarCarga}
+                />
+            )}
 
             <form onSubmit={handleSubmit}>
                 <div className="row mb-4">
@@ -719,7 +750,7 @@ export function AdminProductForm(){
             </form>
 
             <div className="mb-3">
-                <AlertMessage type={mensajeAlerta?.type} message={mensajeAlerta?.message} onClose={()=>setMensajeAlerta(null)}/>
+                <AlertMessage type={mensajeAlerta?.type} titulo={mensajeAlerta?.titulo} message={mensajeAlerta?.message} onClose={()=>setMensajeAlerta(null)}/>
             </div>
 
             {

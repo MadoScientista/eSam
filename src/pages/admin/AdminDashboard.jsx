@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { nombreRol, tieneRol, useAuth } from "../../context/authContext";
 import { obtenerPedidosAdmin } from "../../services/pedidoService";
 import { obtenerProductos } from "../../services/productoService";
 import { obtenerUsuarios } from "../../services/usuarioService";
-import { AlertMessage } from "../../components/AlertMessage";
+import { ErrorState } from "../../components/ErrorState";
 
 const ACCESS_CARDS = [
     {
@@ -55,44 +55,40 @@ export function AdminDashboard() {
     const esAdmin = tieneRol(usuario, "admin");
     const [resumen, setResumen] = useState(null);
     const [cargando, setCargando] = useState(true);
-    const [error, setError] = useState("");
+    const [error, setError] = useState(null);
+
+    const cargarResumen = useCallback(async () => {
+        setCargando(true);
+        setError(null);
+
+        try {
+            const [ordenes, productos, usuarios] = await Promise.all([
+                obtenerPedidosAdmin(),
+                obtenerProductos(),
+                esAdmin ? obtenerUsuarios() : Promise.resolve(null),
+            ]);
+
+            if (!Array.isArray(ordenes) || !Array.isArray(productos) || (esAdmin && !Array.isArray(usuarios))) {
+                throw new Error("El servidor devolvió un formato de datos inesperado.");
+            }
+
+            setResumen({
+                ordenes: ordenes.length,
+                productosConStock: productos.filter((producto) => Number(producto.stock) > 0).length,
+                productosTotales: productos.length,
+                ...(esAdmin ? { usuarios: contarRoles(usuarios) } : {}),
+            });
+        } catch (errorCarga) {
+            console.error("Error al cargar el resumen de administración", errorCarga);
+            setError(errorCarga);
+        } finally {
+            setCargando(false);
+        }
+    }, [esAdmin]);
 
     useEffect(() => {
-        let activo = true;
-
-        const cargarResumen = async () => {
-            try {
-                const [ordenes, productos, usuarios] = await Promise.all([
-                    obtenerPedidosAdmin(),
-                    obtenerProductos(),
-                    esAdmin ? obtenerUsuarios() : Promise.resolve(null),
-                ]);
-
-                if (!Array.isArray(ordenes) || !Array.isArray(productos) || (esAdmin && !Array.isArray(usuarios))) {
-                    throw new Error("El servidor devolvió un formato de datos inesperado.");
-                }
-
-                if (activo) {
-                    setResumen({
-                        ordenes: ordenes.length,
-                        productosConStock: productos.filter((producto) => Number(producto.stock) > 0).length,
-                        productosTotales: productos.length,
-                        ...(esAdmin ? { usuarios: contarRoles(usuarios) } : {}),
-                    });
-                }
-            } catch (errorCarga) {
-                console.error("Error al cargar el resumen de administración", errorCarga);
-                if (activo) {
-                    setError(errorCarga?.message || "No se pudo cargar el resumen del panel.");
-                }
-            } finally {
-                if (activo) setCargando(false);
-            }
-        };
-
         cargarResumen();
-        return () => { activo = false; };
-    }, [esAdmin]);
+    }, [cargarResumen]);
 
     return (
         <div className="admin-page">
@@ -108,7 +104,14 @@ export function AdminDashboard() {
                 </div>
             </header>
 
-            {error && <AlertMessage type="danger" message={error} />}
+            {error && (
+                <ErrorState
+                    error={error}
+                    contexto="cargar-resumen"
+                    operacion="leer"
+                    onRetry={cargarResumen}
+                />
+            )}
 
             <section className="admin-stats-grid" aria-label="Indicadores generales">
                 <article className="admin-stat-card">

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { render, screen } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -86,14 +86,13 @@ describe("CustomerOrders", () => {
         expect(screen.getByRole("link", { name: "Ver productos" })).toBeInTheDocument()
     })
 
-    it("Muestra el error de carga y permite cerrarlo", async () => {
+    it("Muestra el error de carga y permite reintentar", async () => {
         obtenerMisPedidos.mockRejectedValue(new Error("Error de red"))
 
         renderCustomerOrders()
 
-        expect(await screen.findByText("Error de red")).toBeInTheDocument()
-        fireEvent.click(screen.getByRole("button", { name: "Cerrar" }))
-        await waitFor(() => expect(screen.queryByText("Error de red")).not.toBeInTheDocument())
+        expect(await screen.findByText("No pudimos cargar tus pedidos")).toBeInTheDocument()
+        expect(screen.getByRole("button", { name: /Reintentar/i })).toBeInTheDocument()
     })
 
     it("Muestra error si el servidor devuelve un formato inesperado", async () => {
@@ -102,6 +101,6 @@ describe("CustomerOrders", () => {
 
         renderCustomerOrders()
 
-        expect(await screen.findByText("El servidor devolvió un formato de pedidos inesperado.")).toBeInTheDocument()
+        expect(await screen.findByText("No pudimos cargar tus pedidos")).toBeInTheDocument()
     })
 })

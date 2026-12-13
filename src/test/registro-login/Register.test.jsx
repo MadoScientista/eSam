@@ -129,6 +129,25 @@ describe("Register", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "Registrar" }))
 
-        expect(await screen.findByText("El correo ya está registrado")).toBeInTheDocument()
+        expect(await screen.findByText("No pudimos guardar el usuario")).toBeInTheDocument()
+        expect(screen.queryByText("El correo ya está registrado")).not.toBeInTheDocument()
+    })
+
+    it("Muestra una validación legible del backend sin detalles técnicos", async () => {
+        const error = new Error("Error de validación")
+        error.status = 400
+        error.errores = [
+            { campo: "correo", mensaje: "El correo ya está registrado." },
+            { campo: "password", mensaje: "java.lang.NullPointerException" }
+        ]
+        crearUsuario.mockRejectedValue(error)
+
+        renderRegister()
+        await llenarFormulario()
+
+        fireEvent.click(screen.getByRole("button", { name: "Registrar" }))
+
+        expect(await screen.findByText("El correo ya está registrado.")).toBeInTheDocument()
+        expect(screen.queryByText(/java\.lang/)).not.toBeInTheDocument()
     })
 })

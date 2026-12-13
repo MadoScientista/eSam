@@ -26,7 +26,7 @@ export function Carousel(){
         <div className="carousel-inner">
             <div className="carousel-item active">
             <img 
-                src="https://www.papelaria.cl/cdn/shop/files/9781441321343_1800x1800_7ef6ffe9-83df-40a8-b6cd-193bd5d311f2.jpg" 
+                src="https://www.papelaria.cl/cdn/shop/files/OCS-27292_1.jpg?v=1787243399&width=5000" 
                 className="d-block w-100 esam-hero-img" 
                 alt="Artículos de librería ESam"/>
             </div>

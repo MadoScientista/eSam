@@ -98,6 +98,6 @@ describe("AdminProfile", () => {
         fireEvent.change(screen.getByLabelText("Confirme Contraseña*"), { target: { value: "clave-admin" } })
         fireEvent.click(screen.getByRole("button", { name: "Guardar Perfil" }))
 
-        expect(await screen.findByText("No se pudo guardar")).toBeInTheDocument()
+        expect(await screen.findByText("No pudimos guardar tu perfil")).toBeInTheDocument()
     })
 })

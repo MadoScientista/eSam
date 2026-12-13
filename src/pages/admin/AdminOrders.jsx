@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AlertMessage } from "../../components/AlertMessage";
 import { ConfirmModal } from "../../components/ConfirmModal";
+import { ErrorState } from "../../components/ErrorState";
 import { OrderDetailModal } from "../../components/OrderDetailModal";
 import { TableCard } from "../../components/TableCard";
 import { obtenerPedidosAdmin, actualizarEstadoPedido } from "../../services/pedidoService";
+import { clasificarError } from "../../utils/clasificarError";
 import { formatearPrecio } from "../../utils/moneda";
 
 // Transiciones permitidas por la especificación: PENDIENTE -> CONFIRMADO |
@@ -60,32 +62,35 @@ function totalArticulos(orden) {
 export function AdminOrders() {
     const [ordenes, setOrdenes] = useState([]);
     const [cargando, setCargando] = useState(true);
-    const [error, setError] = useState("");
+    const [error, setError] = useState(null);
     const [mensaje, setMensaje] = useState(null);
     const [transicionPendiente, setTransicionPendiente] = useState(null);
     const [ordenDetalle, setOrdenDetalle] = useState(null);
     const [procesando, setProcesando] = useState(false);
 
-    useEffect(() => {
-        let activo = true;
+    const cargarOrdenes = useCallback(async () => {
+        setCargando(true);
+        setError(null);
 
-        obtenerPedidosAdmin()
-            .then((data) => {
-                if (!Array.isArray(data)) {
-                    throw new Error("El servidor devolvió un formato de órdenes inesperado.");
-                }
-                if (activo) setOrdenes(data);
-            })
-            .catch((errorCarga) => {
-                console.error("Error al cargar órdenes", errorCarga);
-                if (activo) setError(errorCarga?.message || "No se pudieron cargar las órdenes.");
-            })
-            .finally(() => {
-                if (activo) setCargando(false);
-            });
+        try {
+            const data = await obtenerPedidosAdmin();
 
-        return () => { activo = false; };
+            if (!Array.isArray(data)) {
+                throw new Error("El servidor devolvió un formato de órdenes inesperado.");
+            }
+
+            setOrdenes(data);
+        } catch (errorCarga) {
+            console.error("Error al cargar órdenes", errorCarga);
+            setError(errorCarga);
+        } finally {
+            setCargando(false);
+        }
     }, []);
+
+    useEffect(() => {
+        cargarOrdenes();
+    }, [cargarOrdenes]);
 
     const cerrarModal = () => {
         if (procesando) return;
@@ -115,12 +120,11 @@ export function AdminOrders() {
             });
         } catch (errorCambio) {
             console.error("Error al cambiar el estado del pedido", errorCambio);
-            const conflicto = errorCambio?.status === 400 && errorCambio?.code === "PEDIDO_INVALIDO";
+            const clasificado = clasificarError(errorCambio, { operacion: "escribir" });
             setMensaje({
                 type: "danger",
-                message: conflicto
-                    ? "La transición de estado no está permitida para este pedido."
-                    : errorCambio?.message || "No se pudo actualizar el estado del pedido.",
+                titulo: clasificado.titulo,
+                message: clasificado.mensaje,
             });
         } finally {
             setProcesando(false);
@@ -142,9 +146,16 @@ export function AdminOrders() {
                 </span>
             </header>
 
-            <AlertMessage type={mensaje?.type} message={mensaje?.message} onClose={() => setMensaje(null)} />
-            {error && <AlertMessage type="danger" message={error} />}
+            <AlertMessage type={mensaje?.type} titulo={mensaje?.titulo} message={mensaje?.message} onClose={() => setMensaje(null)} />
 
+            {error ? (
+                <ErrorState
+                    error={error}
+                    contexto="cargar-ordenes"
+                    operacion="leer"
+                    onRetry={cargarOrdenes}
+                />
+            ) : (
             <TableCard title="Todas las órdenes" subtitle="Listado general de compras de la tienda">
                 <table className="table site-table align-middle mb-0">
                     <thead>
@@ -160,8 +171,6 @@ export function AdminOrders() {
                     <tbody>
                         {cargando ? (
                             <tr><td colSpan="6" className="site-table-empty">Cargando órdenes...</td></tr>
-                        ) : error ? (
-                            <tr><td colSpan="6" className="site-table-empty">No fue posible mostrar las órdenes.</td></tr>
                         ) : ordenes.length === 0 ? (
                             <tr><td colSpan="6" className="site-table-empty">Todavía no hay órdenes registradas.</td></tr>
                         ) : ordenes.map((orden) => {
@@ -216,6 +225,7 @@ export function AdminOrders() {
                     </tbody>
                 </table>
             </TableCard>
+            )}
 
             {transicionPendiente && (
                 <ConfirmModal

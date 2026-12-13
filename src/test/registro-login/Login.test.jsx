@@ -196,19 +196,21 @@ describe("Login", () => {
         )).toBeInTheDocument()
     })
 
-    it("Muestra el mensaje del error ante una falla genérica", async () => {
+    it("Muestra un mensaje amigable ante una falla genérica", async () => {
         iniciarSesion.mockRejectedValue(new Error("No se pudo conectar con el servidor"))
 
         renderLogin()
         entrar()
 
-        expect(await screen.findByText("No se pudo conectar con el servidor")).toBeInTheDocument()
+        expect(await screen.findByText("No pudimos iniciar tu sesión")).toBeInTheDocument()
+        expect(screen.queryByText("No se pudo conectar con el servidor")).not.toBeInTheDocument()
     })
 
     it("Explica cuando la sesión previa fue rechazada", async () => {
         renderLogin({ pathname: "/login", state: { sesionCerrada: "rechazada" } })
 
-        expect(await screen.findByText("El servidor rechazó tu sesión y se cerró. Vuelve a iniciar sesión.")).toBeInTheDocument()
+        expect(await screen.findByText("Tu sesión venció")).toBeInTheDocument()
+        expect(screen.getByText("Inicia sesión nuevamente para continuar donde estabas.")).toBeInTheDocument()
     })
 
     it("Limpia el error de sesión rechazada al cerrarlo", async () => {
@@ -216,6 +218,6 @@ describe("Login", () => {
 
         fireEvent.click(await screen.findByRole("button", { name: "Cerrar" }))
 
-        await waitFor(() => expect(screen.queryByText("El servidor rechazó tu sesión y se cerró. Vuelve a iniciar sesión.")).not.toBeInTheDocument())
+        await waitFor(() => expect(screen.queryByText("Tu sesión venció")).not.toBeInTheDocument())
     })
 })

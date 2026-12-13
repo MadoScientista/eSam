@@ -106,7 +106,7 @@ describe("Cart", () => {
         renderCart("/usuario/carrito")
 
         expect(screen.getByText("No hay productos en el carrito.")).toBeInTheDocument()
-        expect(await screen.findByText("Productos relacionados")).toBeInTheDocument()
+        expect(await screen.findByText("Productos que podrían interesarte")).toBeInTheDocument()
         expect(screen.getByText("Cuaderno recomendado")).toBeInTheDocument()
         expect(screen.getByText("Lápiz recomendado")).toBeInTheDocument()
         expect(screen.getByRole("button", { name: "Pagar" })).toBeDisabled()

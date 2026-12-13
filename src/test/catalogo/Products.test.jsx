@@ -98,7 +98,7 @@ describe("Products", () => {
         // Promise.all rechaza con el primer error; la página lo muestra en una
         // alerta y lo reporta por consola. Se restaura el spy al final.
         await screen.findByRole("alert")
-        expect(screen.getByRole("alert")).toHaveTextContent("no se pudo contactar el backend")
+        expect(screen.getByRole("alert")).toHaveTextContent("No pudimos cargar los productos")
         expect(consoleSpy).toHaveBeenCalledWith("Error al cargar productos", error)
         consoleSpy.mockRestore()
     })

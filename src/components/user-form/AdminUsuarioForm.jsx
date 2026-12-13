@@ -1,6 +1,7 @@
 import { useUsuarioForm } from "../../hooks/useUsuarioForm"
 import { CamposUsuario } from "./CamposUsuario"
 import { AlertMessage } from "../AlertMessage"
+import { ErrorState } from "../ErrorState"
 
 export function AdminUsuarioForm({ idUsuario, onSubmit, onDelete }) {
 
@@ -12,6 +13,8 @@ export function AdminUsuarioForm({ idUsuario, onSubmit, onDelete }) {
         roles,
         mensajeAlerta,
         setMensajeAlerta,
+        errorCarga,
+        reintentarCarga,
         handleChange,
         handleChangeRut,
         construirPayload
@@ -59,6 +62,16 @@ export function AdminUsuarioForm({ idUsuario, onSubmit, onDelete }) {
                     comunas={comunas}
                 />
 
+                {errorCarga && (
+                    <ErrorState
+                        compact
+                        error={errorCarga.error}
+                        contexto={errorCarga.contexto}
+                        operacion="leer"
+                        onRetry={reintentarCarga}
+                    />
+                )}
+
                 <div className="mb-3 user-form-field user-form-field--full admin-user-role">
                     <label htmlFor="idRolUsuario" className="form-label">Tipo de Usuario*</label>
                     <select
@@ -88,7 +101,7 @@ export function AdminUsuarioForm({ idUsuario, onSubmit, onDelete }) {
                 </div>
 
                 <div className="mt-3">
-                    <AlertMessage type={mensajeAlerta?.type} message={mensajeAlerta?.message} onClose={() => setMensajeAlerta(null)} />
+                    <AlertMessage type={mensajeAlerta?.type} titulo={mensajeAlerta?.titulo} message={mensajeAlerta?.message} onClose={() => setMensajeAlerta(null)} />
                 </div>
             </form>
         </div>

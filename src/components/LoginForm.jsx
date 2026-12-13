@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { useAuth, tieneRol } from "../context/authContext"
+import { clasificarError } from "../utils/clasificarError"
 import { AlertMessage } from "./AlertMessage"
 
 export function LoginForm(){
@@ -21,10 +22,10 @@ export function LoginForm(){
     // Sin esto el usuario solo veía un parpadeo y ningún motivo.
     const [mensajeAlerta, setMensajeAlerta] = useState(
         location.state?.sesionCerrada === "rechazada"
-            ? {
-                type: "danger",
-                message: "El servidor rechazó tu sesión y se cerró. Vuelve a iniciar sesión."
-            }
+            ? (() => {
+                const clasificado = clasificarError({ tipo: "sesion_vencida" })
+                return { type: "danger", titulo: clasificado.titulo, message: clasificado.mensaje }
+            })()
             : null
     )
     const [cargando, setCargando] = useState(false)
@@ -52,21 +53,14 @@ export function LoginForm(){
             if(res.ok){
                 navegarTrasLogin(res.usuario)
             }else{
-                setMensajeAlerta({type: "danger", message: "No se pudo iniciar sesión con Google. Vuelve a intentarlo."})
+                const clasificado = clasificarError(null, { contexto: "login-google" })
+                setMensajeAlerta({ type: "danger", titulo: clasificado.titulo, message: clasificado.mensaje })
             }
         } catch(error) {
             console.error("Error al iniciar sesión con Google", error)
 
-            const mensajesPorCodigo = {
-                ERROR_VALIDACION: "No se pudo validar la credencial de Google. Vuelve a intentarlo.",
-                AUTENTICACION_GOOGLE_INVALIDA: "No se pudo iniciar sesión con Google. Vuelve a intentarlo.",
-                GOOGLE_NO_CONFIGURADO: "El inicio de sesión con Google no está disponible. Puedes iniciar sesión con correo y contraseña."
-            }
-            const mensaje = mensajesPorCodigo[error?.code]
-                || error?.message
-                || "No se pudo iniciar sesión con Google."
-
-            setMensajeAlerta({type: "danger", message: mensaje})
+            const clasificado = clasificarError(error, { contexto: "login-google" })
+            setMensajeAlerta({ type: "danger", titulo: clasificado.titulo, message: clasificado.mensaje })
         } finally {
             setCargando(false)
         }
@@ -134,16 +128,14 @@ export function LoginForm(){
             if(res.ok){
                 navegarTrasLogin(res.usuario)
             }else{
-                setMensajeAlerta({type: "danger", message: "Correo o contraseña incorrectos."})
+                const clasificado = clasificarError({ tipo: "credenciales_invalidas" })
+                setMensajeAlerta({ type: "danger", titulo: clasificado.titulo, message: clasificado.mensaje })
             }
         } catch(error) {
             console.error("Error al iniciar sesión", error)
 
-            const mensaje = error?.status === 401
-                ? "Correo o contraseña incorrectos."
-                : error?.message || "No se pudo iniciar sesión."
-
-            setMensajeAlerta({type: "danger", message: mensaje})
+            const clasificado = clasificarError(error, { contexto: "login" })
+            setMensajeAlerta({ type: "danger", titulo: clasificado.titulo, message: clasificado.mensaje })
         } finally {
             setCargando(false)
         }
@@ -219,7 +211,7 @@ export function LoginForm(){
                 </p>
 
                 <div className="mt-3">
-                    <AlertMessage type={mensajeAlerta?.type} message={mensajeAlerta?.message} onClose={()=>setMensajeAlerta(null)}/>
+                    <AlertMessage type={mensajeAlerta?.type} titulo={mensajeAlerta?.titulo} message={mensajeAlerta?.message} onClose={()=>setMensajeAlerta(null)}/>
                 </div>
             </form>
         </div>

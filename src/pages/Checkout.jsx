@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { AlertMessage } from "../components/AlertMessage"
+import { EmptyState } from "../components/EmptyState"
+import { ErrorState } from "../components/ErrorState"
 import { useAuth } from "../context/authContext"
 import { useCart } from "../context/cartContext"
 import { crearDireccion, obtenerDirecciones } from "../services/direccionService"
 import { fusionarCarritoLocal } from "../services/carritoService"
 import { crearPedido } from "../services/pedidoService"
 import { obtenerRegionesComunas } from "../services/regionComunaService"
+import { clasificarError, mensajeValidacion } from "../utils/clasificarError"
 import { formatearPrecio } from "../utils/moneda"
 
 const formularioDireccionVacio = {
@@ -37,35 +40,40 @@ export function Checkout() {
         nombreReceptor: nombreCompleto(usuario)
     }))
     const [cargandoDatos, setCargandoDatos] = useState(true)
+    const [errorCarga, setErrorCarga] = useState(null)
     const [procesando, setProcesando] = useState(false)
     const [mensaje, setMensaje] = useState(null)
     const [pedido, setPedido] = useState(null)
 
-    useEffect(() => {
-        let activo = true
+    const cargarDatos = useCallback(async () => {
+        setCargandoDatos(true)
+        setErrorCarga(null)
 
-        Promise.all([obtenerDirecciones(), obtenerRegionesComunas()])
-            .then(([direccionesData, regionesData]) => {
-                if (!Array.isArray(direccionesData) || !Array.isArray(regionesData)) {
-                    throw new Error("El servidor devolvió datos de checkout con formato inesperado.")
-                }
-                if (!activo) return
+        try {
+            const [direccionesData, regionesData] = await Promise.all([
+                obtenerDirecciones(),
+                obtenerRegionesComunas()
+            ])
 
-                const activas = direccionesData.filter((direccion) => direccion.activo !== false)
-                setDirecciones(activas)
-                setRegionesComunas(regionesData)
-                if (activas.length > 0) setIdDireccion(String(activas[0].idDireccion))
-            })
-            .catch((error) => {
-                console.error("Error al cargar datos del checkout", error)
-                if (activo) setMensaje({ type: "danger", message: error?.message || "No se pudieron cargar los datos de despacho." })
-            })
-            .finally(() => {
-                if (activo) setCargandoDatos(false)
-            })
+            if (!Array.isArray(direccionesData) || !Array.isArray(regionesData)) {
+                throw new Error("El servidor devolvió datos de checkout con formato inesperado.")
+            }
 
-        return () => { activo = false }
+            const activas = direccionesData.filter((direccion) => direccion.activo !== false)
+            setDirecciones(activas)
+            setRegionesComunas(regionesData)
+            if (activas.length > 0) setIdDireccion(String(activas[0].idDireccion))
+        } catch (error) {
+            console.error("Error al cargar datos del checkout", error)
+            setErrorCarga(error)
+        } finally {
+            setCargandoDatos(false)
+        }
     }, [])
+
+    useEffect(() => {
+        cargarDatos()
+    }, [cargarDatos])
 
     const comunas = useMemo(() => {
         const region = regionesComunas.find((item) => String(item.idRegion) === formularioDireccion.idRegion)
@@ -111,7 +119,9 @@ export function Checkout() {
             setFormularioDireccion({ ...formularioDireccionVacio, nombreReceptor: nombreCompleto(usuario) })
         } catch (error) {
             console.error("Error al crear dirección de despacho", error)
-            setMensaje({ type: "danger", message: error?.message || "No se pudo guardar la dirección." })
+            const contexto = { contexto: "guardar-direccion", operacion: "escribir" }
+            const clasificado = clasificarError(error, contexto)
+            setMensaje({ type: "danger", titulo: clasificado.titulo, message: mensajeValidacion(error, contexto) })
         } finally {
             setProcesando(false)
         }
@@ -140,18 +150,21 @@ export function Checkout() {
             setPedido(pedidoCreado)
         } catch (error) {
             console.error("Error al crear el pedido", error)
-            const conflictoStock = error?.status === 409 && error?.code === "CONFLICTO_STOCK"
+            const clasificado = clasificarError(error, { contexto: "crear-pedido", operacion: "escribir" })
 
-            if (error?.status === 409 && error?.code === "PERFIL_INCOMPLETO") {
+            if (clasificado.tipo === "perfil_incompleto") {
                 navigate("/usuario", { state: { completarPerfilParaCompra: true } })
                 return
             }
 
+            const conflictoStock = clasificado.tipo === "conflicto_stock"
+
             setMensaje({
                 type: conflictoStock ? "warning" : "danger",
+                titulo: conflictoStock ? "Stock insuficiente" : clasificado.titulo,
                 message: conflictoStock
                     ? "Algunos de los productos no tienen stock suficiente. Revisa las cantidades e inténtalo nuevamente."
-                    : error?.message || "No se pudo crear el pedido."
+                    : clasificado.mensaje
             })
         } finally {
             setProcesando(false)
@@ -193,8 +206,12 @@ export function Checkout() {
         return (
             <section className="container py-4">
                 <h1 className="h3">Finalizar compra</h1>
-                <AlertMessage type="warning" message="Tu carrito está vacío." />
-                <Link className="btn btn-dark" to="/productos">Ver productos</Link>
+                <EmptyState
+                    icono="bi-cart"
+                    titulo="Tu carrito está vacío"
+                    mensaje="Tu carrito está vacío."
+                    accion={<Link className="btn btn-dark" to="/productos">Ver productos</Link>}
+                />
             </section>
         )
     }
@@ -202,7 +219,15 @@ export function Checkout() {
     return (
         <section className="container py-4">
             <h1 className="h3 mb-4">Finalizar compra</h1>
-            <AlertMessage type={mensaje?.type} message={mensaje?.message} />
+            <AlertMessage type={mensaje?.type} titulo={mensaje?.titulo} message={mensaje?.message} />
+            {errorCarga && (
+                <ErrorState
+                    error={errorCarga}
+                    contexto="cargar-direcciones"
+                    operacion="leer"
+                    onRetry={cargarDatos}
+                />
+            )}
             <div className="row g-4">
                 <div className="col-lg-7">
                     <div className="card">
@@ -235,7 +260,7 @@ export function Checkout() {
 
                             {tipoEntrega === "DESPACHO" && (
                                 <div className="border-top pt-3">
-                                    {cargandoDatos ? <p>Cargando direcciones...</p> : (
+                                    {errorCarga ? null : cargandoDatos ? <p>Cargando direcciones...</p> : (
                                         <>
                                             {direcciones.length > 0 ? (
                                                 <div className="mb-3">

@@ -82,6 +82,13 @@ api.interceptors.response.use(
         normalizado.path = data?.path ?? data?.ruta ?? null;
         normalizado.errores = normalizarDetalleErrores(data);
 
+        // Señales internas para que el clasificador distinga una caída de red de
+        // un error de negocio. No se muestran en la interfaz.
+        normalizado.esErrorDeApi = Boolean(error.response);
+        normalizado.sinRespuesta = !error.response;
+        normalizado.codigoRed = error.code ?? null;
+        normalizado.esSesionExpirada = status === 401;
+
         return Promise.reject(normalizado);
     }
 );

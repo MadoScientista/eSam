@@ -86,6 +86,6 @@ describe("AdminControlMarca", () => {
 
         renderControl(admin)
 
-        expect(await screen.findByText("Fallo marcas")).toBeInTheDocument()
+        expect(await screen.findByText("No pudimos cargar las marcas")).toBeInTheDocument()
     })
 })

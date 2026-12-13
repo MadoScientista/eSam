@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
-import { AlertMessage } from "../components/AlertMessage"
+import { ErrorState } from "../components/ErrorState"
 import { EstadoPedidoBadge } from "../components/EstadoPedidoBadge"
 import { obtenerMiPedido } from "../services/pedidoService"
 import { formatearPrecio } from "../utils/moneda"
@@ -38,31 +38,29 @@ export function CustomerOrderDetail() {
     const [cargando, setCargando] = useState(true)
     const [error, setError] = useState(null)
 
-    useEffect(() => {
-        let activo = true
+    const cargarPedido = useCallback(async () => {
+        setCargando(true)
+        setError(null)
 
-        obtenerMiPedido(idPedido)
-            .then((data) => {
-                if (!data?.idPedido) {
-                    throw new Error("El servidor devolvió un pedido con formato inesperado.")
-                }
-                if (activo) setPedido(data)
-            })
-            .catch((errorCarga) => {
-                console.error("Error al cargar el pedido", errorCarga)
-                const noEncontrado = errorCarga?.status === 404 && errorCarga?.code === "PEDIDO_NO_ENCONTRADO"
-                if (activo) {
-                    setError(noEncontrado
-                        ? "No encontramos este pedido, o no pertenece a tu cuenta."
-                        : errorCarga?.message || "No se pudo cargar el pedido.")
-                }
-            })
-            .finally(() => {
-                if (activo) setCargando(false)
-            })
+        try {
+            const data = await obtenerMiPedido(idPedido)
 
-        return () => { activo = false }
+            if (!data?.idPedido) {
+                throw new Error("El servidor devolvió un pedido con formato inesperado.")
+            }
+
+            setPedido(data)
+        } catch (errorCarga) {
+            console.error("Error al cargar el pedido", errorCarga)
+            setError(errorCarga)
+        } finally {
+            setCargando(false)
+        }
     }, [idPedido])
+
+    useEffect(() => {
+        cargarPedido()
+    }, [cargarPedido])
 
     if (cargando) {
         return (
@@ -76,7 +74,12 @@ export function CustomerOrderDetail() {
         return (
             <div className="container py-4">
                 <h1 className="h3 mb-3">Detalle del pedido</h1>
-                <AlertMessage type="danger" message={error} />
+                <ErrorState
+                    error={error}
+                    contexto="cargar-pedido"
+                    operacion="leer"
+                    onRetry={cargarPedido}
+                />
                 <Link className="btn btn-outline-dark" to="/usuario/pedidos">Volver a mis pedidos</Link>
             </div>
         )

@@ -1,0 +1,173 @@
+/* ==========================================================================
+   Estados: error, vacío y sincronización
+   Regla: el error explica qué pasó y ofrece una acción; el vacío no alarma.
+   ========================================================================== */
+
+.esam-error-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  padding: 1.1rem 1.25rem;
+  margin: 1rem 0;
+  border: 1px solid var(--esam-line-strong);
+  border-left: 3px solid var(--esam-danger);
+  border-radius: var(--esam-radius-md);
+  background: var(--esam-surface);
+  color: var(--esam-ink-soft);
+}
+
+.esam-error-state--compact {
+  padding: 0.7rem 0.9rem;
+  margin: 0.75rem 0;
+  gap: 0.65rem;
+}
+
+.esam-error-state--page {
+  max-width: 640px;
+  margin: 4rem auto;
+}
+
+.esam-error-state-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--esam-radius-pill);
+  background: var(--esam-surface-alt);
+  color: var(--esam-danger);
+  font-size: 1.05rem;
+}
+
+.esam-error-state-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.esam-error-state-title {
+  margin: 0 0 0.15rem;
+  color: var(--esam-ink);
+  font-weight: 600;
+}
+
+.esam-error-state-message {
+  margin: 0;
+  color: var(--esam-muted);
+  font-size: 0.925rem;
+}
+
+.esam-error-state-extra {
+  margin-top: 0.5rem;
+}
+
+.esam-error-state-retry {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* Estado vacío: neutral, sin borde de alarma ni rol de alerta. */
+.esam-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 2.5rem 1.5rem;
+  margin: 1rem 0;
+  border: 1px dashed var(--esam-line);
+  border-radius: var(--esam-radius-md);
+  background: var(--esam-surface-alt);
+  text-align: center;
+}
+
+.esam-empty-state-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-bottom: 0.25rem;
+  border-radius: var(--esam-radius-pill);
+  background: var(--esam-surface);
+  color: var(--esam-muted);
+  font-size: 1.2rem;
+}
+
+.esam-empty-state-title {
+  margin: 0;
+  color: var(--esam-ink);
+  font-weight: 600;
+}
+
+.esam-empty-state-message {
+  margin: 0;
+  color: var(--esam-muted);
+  font-size: 0.925rem;
+}
+
+.esam-empty-state-action {
+  margin-top: 0.5rem;
+}
+
+/* Aviso de sincronización: fijo, discreto y no bloqueante. */
+.esam-sync-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  z-index: 1080;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: min(92vw, 520px);
+  padding: 0.7rem 0.9rem;
+  transform: translateX(-50%);
+  border: 1px solid var(--esam-line-strong);
+  border-left: 3px solid var(--esam-warning);
+  border-radius: var(--esam-radius-md);
+  background: var(--esam-surface);
+  box-shadow: var(--esam-shadow-lg);
+}
+
+.esam-sync-notice-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: var(--esam-radius-pill);
+  background: var(--esam-surface-alt);
+  color: var(--esam-warning);
+}
+
+.esam-sync-notice-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.esam-sync-notice-copy strong {
+  display: block;
+  color: var(--esam-ink);
+  font-size: 0.9rem;
+}
+
+.esam-sync-notice-copy p {
+  margin: 0;
+  color: var(--esam-muted);
+  font-size: 0.82rem;
+}
+
+@media (max-width: 575.98px) {
+  .esam-error-state {
+    flex-wrap: wrap;
+  }
+
+  .esam-error-state-retry {
+    width: 100%;
+  }
+
+  .esam-sync-notice {
+    flex-wrap: wrap;
+  }
+}

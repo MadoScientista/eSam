@@ -3,40 +3,53 @@ import { Link } from 'react-router-dom'
 import { Banner } from '../components/Banner'
 import { ProductCarousel } from '../components/ProductCarousel'
 import { Carousel } from '../components/Carousel'
+import { ErrorState } from '../components/ErrorState'
+import { EmptyState } from '../components/EmptyState'
 import { obtenerCategorias } from '../services/categoriaService'
 import { obtenerProductos } from '../services/productoService'
 import { idsCategoriaConDescendientes } from '../utils/categoria'
 import { nombreMarcaProducto, normalizarTexto, productosDeCategoria } from '../utils/producto'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 export function Home(){
-    
+
     const [products, setProducts] = useState([])
     const [categories, setCategories] = useState([])
+    const [cargandoProductos, setCargandoProductos] = useState(true)
+    const [errorProductos, setErrorProductos] = useState(null)
+    const [errorCategorias, setErrorCategorias] = useState(null)
+
+    const cargarProductos = useCallback(async () => {
+        setCargandoProductos(true)
+        setErrorProductos(null)
+
+        try{
+            const data = await obtenerProductos();
+            setProducts(data)
+        }catch(error){
+            console.error("Error al cargar productos", error)
+            setErrorProductos(error)
+        }finally{
+            setCargandoProductos(false)
+        }
+    }, [])
+
+    const cargarCategorias = useCallback(async () => {
+        setErrorCategorias(null)
+
+        try {
+            const data = await obtenerCategorias()
+            setCategories(data)
+        } catch(error) {
+            console.error("Error al cargar categorias", error)
+            setErrorCategorias(error)
+        }
+    }, [])
 
     useEffect(() => {
-        const cargarProductos = async () =>{
-            try{
-                const data = await obtenerProductos();
-                setProducts(data)
-            }catch(error){
-                console.error("Error al cargar productos", error)
-            }
-        }
-
         cargarProductos()
-
-        const cargarCategorias = async () => {
-            try {
-                const data = await obtenerCategorias()
-                setCategories(data)
-            } catch(error) {
-                console.error("Error al cargar categorias", error)
-            }
-        }
-
         cargarCategorias()
-    }, [])
+    }, [cargarProductos, cargarCategorias])
 
     const cuadernos = categories.find((category) => normalizarTexto(category.nombre) === "cuadernos")
     const productosCuadernos = cuadernos
@@ -60,6 +73,17 @@ export function Home(){
 
     return <>
         <Banner><Carousel/></Banner>
+        {errorCategorias && (
+            <div className='container mt-4'>
+                <ErrorState
+                    compact
+                    error={errorCategorias}
+                    contexto="cargar-categorias"
+                    operacion="leer"
+                    onRetry={cargarCategorias}
+                />
+            </div>
+        )}
         <section className='esam-section'>
             <div className='container'>
                 <div className='esam-section-head'>
@@ -69,7 +93,22 @@ export function Home(){
                         <i className='bi bi-arrow-right' aria-hidden='true'></i>
                     </Link>
                 </div>
-                <ProductCarousel products={productosDestacados}/>
+                {errorProductos ? (
+                    <ErrorState
+                        error={errorProductos}
+                        contexto="cargar-productos"
+                        operacion="leer"
+                        onRetry={cargarProductos}
+                    />
+                ) : !cargandoProductos && productosDestacados.length === 0 ? (
+                    <EmptyState
+                        icono="bi-box-seam"
+                        titulo="Todavía no hay productos publicados"
+                        mensaje="Vuelve pronto para descubrir el catálogo."
+                    />
+                ) : (
+                    <ProductCarousel products={productosDestacados}/>
+                )}
             </div>
         </section>
         {productosArtel.length > 0 && (

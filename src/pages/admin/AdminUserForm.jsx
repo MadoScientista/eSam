@@ -4,6 +4,7 @@ import { AdminUsuarioForm } from "../../components/user-form/AdminUsuarioForm"
 import { crearUsuarioAdmin, actualizarUsuario, eliminarUsuario } from "../../services/usuarioService"
 import { ConfirmModal } from "../../components/ConfirmModal"
 import { AlertMessage } from "../../components/AlertMessage"
+import { clasificarError, mensajeValidacion } from "../../utils/clasificarError"
 
 export function AdminUserForm() {
 
@@ -55,9 +56,15 @@ export function AdminUserForm() {
             setMostrarConfirmacion(false)
         } catch (error) {
             console.error("Error al guardar usuario", error)
+            const contexto = {
+                contexto: accion === "eliminar" ? "eliminar-usuario" : "guardar-usuario",
+                operacion: "escribir"
+            }
+            const clasificado = clasificarError(error, contexto)
             setMensajeAlerta({
                 type: "danger",
-                message: accion === "eliminar" ? error?.message || "No se pudo eliminar el usuario." : error?.message || "No se pudo guardar el usuario."
+                titulo: clasificado.titulo,
+                message: mensajeValidacion(error, contexto)
             })
             setMostrarConfirmacion(false)
         } finally {
@@ -89,7 +96,7 @@ export function AdminUserForm() {
             />
 
             <div className="mb-3 mt-3">
-                <AlertMessage type={mensajeAlerta?.type} message={mensajeAlerta?.message} onClose={() => setMensajeAlerta(null)} />
+                <AlertMessage type={mensajeAlerta?.type} titulo={mensajeAlerta?.titulo} message={mensajeAlerta?.message} onClose={() => setMensajeAlerta(null)} />
             </div>
 
             {

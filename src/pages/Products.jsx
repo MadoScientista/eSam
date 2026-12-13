@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ProductList } from '../components/ProductList'
 import { ProductToolbar } from '../components/ProductToolbar'
 import { ProductFilterSidebar } from '../components/ProductFilterSidebar'
-import { AlertMessage } from '../components/AlertMessage'
+import { EmptyState } from '../components/EmptyState'
+import { ErrorState } from '../components/ErrorState'
 import { obtenerCategorias } from '../services/categoriaService'
 import { obtenerProductos } from '../services/productoService'
 import { idsCategoriaConDescendientes, categoriasCatalogo } from '../utils/categoria'
@@ -15,7 +16,8 @@ export function Products(){
 
     const [products, setProducts] = useState([])
     const [categories, setCategories] = useState([])
-    const [mensajeAlerta, setMensajeAlerta] = useState(null)
+    const [errorDatos, setErrorDatos] = useState(null)
+    const [cargandoDatos, setCargandoDatos] = useState(true)
 
     const [busqueda, setBusqueda] = useState("")
     const [orden, setOrden] = useState("destacados")
@@ -23,26 +25,29 @@ export function Products(){
     const [precioMin, setPrecioMin] = useState("")
     const [precioMax, setPrecioMax] = useState("")
 
-    useEffect(()=>{
+    const cargarDatos = useCallback(async () => {
+        setErrorDatos(null)
+        setCargandoDatos(true)
 
-        const cargarDatos = async () =>{
-            try{
-                const [productosData, categoriasData] = await Promise.all([
-                    obtenerProductos(),
-                    obtenerCategorias()
-                ])
+        try{
+            const [productosData, categoriasData] = await Promise.all([
+                obtenerProductos(),
+                obtenerCategorias()
+            ])
 
-                setProducts(productosData)
-                setCategories(categoriasData)
-            }catch(error){
-                console.error("Error al cargar productos", error)
-                setMensajeAlerta({ type: "danger", message: error?.message || "No se pudieron cargar los productos." })
-            }
+            setProducts(productosData)
+            setCategories(categoriasData)
+        }catch(error){
+            console.error("Error al cargar productos", error)
+            setErrorDatos(error)
+        }finally{
+            setCargandoDatos(false)
         }
+    }, [])
 
+    useEffect(()=>{
         cargarDatos()
-
-    },[])
+    },[cargarDatos])
 
     // Las tarjetas de la página de categorías llegan con ?categoria=<id>. Se acepta
     // más de uno separadas por coma para que el enlace siga siendo un solo clic.
@@ -125,7 +130,14 @@ export function Products(){
 
     return (
     <div className='container esam-page'>
-        <AlertMessage type={mensajeAlerta?.type} message={mensajeAlerta?.message} onClose={() => setMensajeAlerta(null)} />
+        {errorDatos ? (
+            <ErrorState
+                error={errorDatos}
+                contexto="cargar-productos"
+                operacion="leer"
+                onRetry={cargarDatos}
+            />
+        ) : null}
 
         <div className='row g-4'>
             <aside className='col-lg-3 mb-4 mb-lg-0'>
@@ -171,9 +183,17 @@ export function Products(){
                 </div>
 
                 {
-                    productosVisibles.length > 0
+                    cargandoDatos
+                    ? <p role="status" aria-live="polite">Cargando productos...</p>
+                    : productosVisibles.length > 0
                     ? <ProductList products={productosVisibles} cols={4}/>
-                    : <p className='text-secondary'>No se encontraron productos con esos filtros.</p>
+                    : !errorDatos && (
+                        <EmptyState
+                            icono="bi-search"
+                            titulo="Sin resultados"
+                            mensaje="No se encontraron productos con esos filtros."
+                        />
+                    )
                 }
             </div>
         </div>

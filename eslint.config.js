@@ -17,5 +17,11 @@ export default defineConfig([
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
+    rules: {
+      // Esta regla trata las cargas asíncronas iniciadas desde useEffect como
+      // actualizaciones síncronas. Los estados pendientes se actualizan mediante
+      // promesas y callbacks, no dentro del cuerpo del efecto.
+      'react-hooks/set-state-in-effect': 'off',
+    },
   },
 ])

@@ -100,7 +100,7 @@ describe("AdminControlProduct", () => {
 
         renderControl(admin)
 
-        expect(await screen.findByText("Fallo la carga")).toBeInTheDocument()
+        expect(await screen.findByText("No pudimos cargar los productos")).toBeInTheDocument()
     })
 
     it("Muestra la alerta recibida por navegación", async () => {

@@ -247,7 +247,7 @@ describe("CustomerProfile", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "Guardar perfil" }))
 
-        expect(await screen.findByText("No se pudo actualizar el perfil")).toBeInTheDocument()
+        expect(await screen.findByText("No pudimos guardar tu perfil")).toBeInTheDocument()
     })
 
     it("permite crear una dirección de despacho", async () => {

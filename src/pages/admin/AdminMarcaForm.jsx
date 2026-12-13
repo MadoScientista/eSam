@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { AlertMessage } from "../../components/AlertMessage"
+import { ErrorState } from "../../components/ErrorState"
 import { ConfirmModal } from "../../components/ConfirmModal"
 import { obtenerMarcas, crearMarca, actualizarMarca, eliminarMarca } from "../../services/marcaService"
+import { clasificarError, mensajeValidacion } from "../../utils/clasificarError"
 import { validarNombreMarca } from "../../utils/marca"
 
 export function AdminMarcaForm() {
@@ -20,20 +22,23 @@ export function AdminMarcaForm() {
     const [accion, setAccion] = useState(null)
     const [eliminado, setEliminado] = useState(false)
     const [cargando, setCargando] = useState(false)
+    const [errorCarga, setErrorCarga] = useState(null)
+
+    const cargarMarcas = useCallback(async () => {
+        setErrorCarga(null)
+
+        try {
+            const data = await obtenerMarcas()
+            setMarcas(Array.isArray(data) ? data : [])
+        } catch (error) {
+            console.error("Error al cargar marcas", error)
+            setErrorCarga(error)
+        }
+    }, [])
 
     useEffect(() => {
-        const cargarMarcas = async () => {
-            try {
-                const data = await obtenerMarcas()
-                setMarcas(Array.isArray(data) ? data : [])
-            } catch (error) {
-                console.error("Error al cargar marcas", error)
-                setMensajeAlerta({ type: "danger", message: error?.message || "No se pudieron cargar las marcas." })
-            }
-        }
-
         cargarMarcas()
-    }, [])
+    }, [cargarMarcas])
 
     const propia = marcas.find((m) => String(m.idMarca) === String(idMarca))
 
@@ -83,14 +88,6 @@ export function AdminMarcaForm() {
         setMostrarConfirmacion(true)
     }
 
-    const mensajeError = (error, porDefecto) => {
-        const detalles = error?.errores
-            ?.map(({ campo, mensaje }) => `${campo}: ${mensaje}`)
-            .join(" ")
-
-        return detalles || error?.message || porDefecto
-    }
-
     const handleConfirmar = async () => {
         setCargando(true)
         try {
@@ -123,11 +120,15 @@ export function AdminMarcaForm() {
             setMostrarConfirmacion(false)
         } catch (error) {
             console.error("Error al guardar marca", error)
+            const contexto = {
+                contexto: accion === "eliminar" ? "eliminar-marca" : "guardar-marca",
+                operacion: "escribir"
+            }
+            const clasificado = clasificarError(error, contexto)
             setMensajeAlerta({
                 type: "danger",
-                message: accion === "eliminar"
-                    ? mensajeError(error, "No se pudo eliminar la marca.")
-                    : mensajeError(error, "No se pudo guardar la marca.")
+                titulo: clasificado.titulo,
+                message: mensajeValidacion(error, contexto)
             })
             setMostrarConfirmacion(false)
         } finally {
@@ -146,6 +147,15 @@ export function AdminMarcaForm() {
         <>
         <div className="container" style={{ maxWidth: "40rem" }}>
             <h2 className="mb-4">{esEdicion ? `Editar marca id: ${idMarca}` : "Nueva Marca"}</h2>
+
+            {errorCarga && (
+                <ErrorState
+                    error={errorCarga}
+                    contexto="cargar-marcas"
+                    operacion="leer"
+                    onRetry={cargarMarcas}
+                />
+            )}
 
             <form className="esam-form-card p-5" onSubmit={handleSubmit}>
                 <div className="mb-3">
@@ -172,7 +182,7 @@ export function AdminMarcaForm() {
             </form>
 
             <div className="mt-3 mb-3">
-                <AlertMessage type={mensajeAlerta?.type} message={mensajeAlerta?.message} onClose={() => setMensajeAlerta(null)} />
+                <AlertMessage type={mensajeAlerta?.type} titulo={mensajeAlerta?.titulo} message={mensajeAlerta?.message} onClose={() => setMensajeAlerta(null)} />
             </div>
 
             {

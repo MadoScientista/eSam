@@ -1,5 +1,24 @@
+/**
+ * Tests unitarios de `src/services/productoService.js`.
+ *
+ * La capa de servicios es la encargada de traducir las operaciones del dominio
+ * (listar productos, crear, editar, gestionar stock e imágenes) a llamadas HTTP
+ * contra el backend. Por eso cada test verifica tres cosas:
+ *
+ * 1. Que se use el método HTTP correcto (GET, POST, PUT o DELETE).
+ * 2. Que la ruta y los parámetros enviados coincidan con el contrato del backend.
+ * 3. Que el servicio devuelva `response.data` en lugar de la respuesta completa
+ *    de axios, para que las páginas reciban solo los datos.
+ *
+ * No se levanta un servidor real: se reemplaza la instancia `api` de axios por
+ * funciones espía, de modo que estos tests son rápidos y deterministas.
+ */
+
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+// Se mockea el módulo `services/api` antes de importar el servicio. Vitest eleva
+// esta llamada al inicio del archivo, por lo que `productoService` recibe una
+// instancia falsa de axios cuyos métodos podemos inspeccionar con `expect`.
 vi.mock("../../services/api", () => ({
     api: {
         get: vi.fn(),
@@ -31,9 +50,13 @@ import {
 
 describe("productoService", () => {
     beforeEach(() => {
+        // Limpia llamadas e implementaciones entre tests para que cada caso
+        // parta de un estado conocido y no dependa del orden de ejecución.
         vi.resetAllMocks()
     })
 
+    // GET /productos: entrega el catálogo completo y el servicio debe devolver
+    // el arreglo de productos que viene en `response.data`.
     describe("obtenerProductos", () => {
         it("obtiene la lista desde /productos", async () => {
             const productos = [{ idProducto: 1 }, { idProducto: 2 }]
@@ -46,6 +69,8 @@ describe("productoService", () => {
         })
     })
 
+    // GET /productos/:id: el backend usa el id numérico del producto (no el sku)
+    // y el detalle se devuelve tal como llega en `response.data`.
     describe("obtenerProductoPorId", () => {
         it("obtiene un producto por su id numérico", async () => {
             const producto = { idProducto: 7, nombre: "Zapatilla" }
@@ -58,6 +83,8 @@ describe("productoService", () => {
         })
     })
 
+    // GET /productos/marca/:marca: la marca viaja en la ruta, por lo que debe
+    // ir codificada para soportar espacios y caracteres especiales.
     describe("obtenerProductosPorMarca", () => {
         it("codifica la marca en la ruta", async () => {
             api.get.mockResolvedValue({ data: [] })
@@ -68,6 +95,8 @@ describe("productoService", () => {
         })
     })
 
+    // GET /productos/precio: el rango se envía como query params (`min` y `max`)
+    // en lugar de formar parte de la ruta.
     describe("obtenerProductosPorPrecio", () => {
         it("envía el rango de precio como parámetros", async () => {
             api.get.mockResolvedValue({ data: [] })
@@ -80,6 +109,8 @@ describe("productoService", () => {
         })
     })
 
+    // GET /productos/nombre: la búsqueda por texto también usa query params para
+    // que el backend filtre por coincidencia de nombre.
     describe("obtenerProductosPorNombre", () => {
         it("envía el nombre como parámetro", async () => {
             api.get.mockResolvedValue({ data: [] })
@@ -92,6 +123,8 @@ describe("productoService", () => {
         })
     })
 
+    // POST /productos: crea un producto enviando el DTO en el cuerpo y devuelve
+    // el producto persistido (el que incluye el id asignado por el backend).
     describe("crearProducto", () => {
         it("envía el producto por POST a /productos", async () => {
             const producto = { nombre: "Polera", precio: 9990 }
@@ -104,6 +137,8 @@ describe("productoService", () => {
         })
     })
 
+    // POST /productos/:id: el backend actualiza con POST (no con PUT) y recibe
+    // el id numérico en la ruta junto con los campos modificados en el cuerpo.
     describe("actualizarProducto", () => {
         it("actualiza con POST e id numérico en la ruta", async () => {
             const producto = { nombre: "Polera nueva" }
@@ -115,6 +150,8 @@ describe("productoService", () => {
         })
     })
 
+    // DELETE /productos/:id: elimina el producto indicado por su id. El backend
+    // responde sin cuerpo útil (`data: null`), por lo que solo se valida la ruta.
     describe("eliminarProducto", () => {
         it("elimina por DELETE con el id en la ruta", async () => {
             api.delete.mockResolvedValue({ data: null })
@@ -125,6 +162,8 @@ describe("productoService", () => {
         })
     })
 
+    // GET /productos/:id/imagenes: lista las imágenes asociadas al producto y
+    // devuelve el arreglo recibido en `response.data`.
     describe("obtenerImagenesProducto", () => {
         it("lista las imágenes del producto", async () => {
             const imagenes = [{ idImagenProducto: 1, url: "a.png" }]
@@ -137,6 +176,9 @@ describe("productoService", () => {
         })
     })
 
+    // POST /productos/:id/imagenes: sube un archivo como multipart/form-data.
+    // El test inspecciona los argumentos reales de la llamada para comprobar
+    // que se construyó un FormData y que el archivo va en el campo "file".
     describe("subirImagenProducto", () => {
         it("envía multipart/form-data con el campo file", async () => {
             const archivo = new File(["contenido"], "foto.png", { type: "image/png" })
@@ -152,6 +194,8 @@ describe("productoService", () => {
         })
     })
 
+    // DELETE /productos/:id/imagenes/:idImagen: elimina una imagen puntual del
+    // producto; ambos ids forman parte de la ruta.
     describe("eliminarImagenProducto", () => {
         it("elimina una imagen concreta del producto", async () => {
             api.delete.mockResolvedValue({ data: null })
@@ -162,6 +206,8 @@ describe("productoService", () => {
         })
     })
 
+    // DELETE /productos/:id/imagenes: elimina todas las imágenes del producto
+    // de una sola vez (ruta sin id de imagen).
     describe("eliminarTodasImagenesProducto", () => {
         it("elimina todas las imágenes del producto", async () => {
             api.delete.mockResolvedValue({ data: null })
@@ -172,6 +218,8 @@ describe("productoService", () => {
         })
     })
 
+    // PUT /productos/:id/stock/setear: fija el stock a un valor exacto. El nuevo
+    // stock viaja como query param y el cuerpo va vacío (`null`).
     describe("setearStock", () => {
         it("fija el stock exacto como parámetro", async () => {
             api.put.mockResolvedValue({ data: { stock: 20 } })
@@ -186,6 +234,8 @@ describe("productoService", () => {
         })
     })
 
+    // PUT /productos/:id/stock/aumentar: incrementa el stock en una cantidad de
+    // unidades enviada como query param.
     describe("aumentarStock", () => {
         it("aumenta el stock con las unidades como parámetro", async () => {
             api.put.mockResolvedValue({ data: { stock: 15 } })
@@ -200,6 +250,8 @@ describe("productoService", () => {
         })
     })
 
+    // PUT /productos/:id/stock/disminuir: reduce el stock en una cantidad de
+    // unidades enviada como query param.
     describe("disminuirStock", () => {
         it("disminuye el stock con las unidades como parámetro", async () => {
             api.put.mockResolvedValue({ data: { stock: 3 } })
@@ -214,6 +266,8 @@ describe("productoService", () => {
         })
     })
 
+    // PUT /productos/:id/imagenes/:idImagen/principal: marca la imagen elegida
+    // como principal del producto; no requiere cuerpo ni parámetros extra.
     describe("marcarImagenPrincipal", () => {
         it("marca la imagen como principal", async () => {
             api.put.mockResolvedValue({ data: null })

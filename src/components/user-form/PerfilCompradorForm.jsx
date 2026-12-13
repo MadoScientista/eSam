@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react"
 import { AlertMessage } from "../AlertMessage"
+import { ErrorState } from "../ErrorState"
 import { useAuth } from "../../context/authContext"
 import { actualizarPerfil, obtenerPerfil } from "../../services/usuarioService"
+import { clasificarError, mensajeValidacion } from "../../utils/clasificarError"
 import "./user-form.css"
 
 function datosDelPerfil(perfil) {
@@ -21,9 +23,16 @@ export function PerfilCompradorForm({ paraCompra = false, onSuccess }) {
     const [perfilCargado, setPerfilCargado] = useState(false)
     const [guardando, setGuardando] = useState(false)
     const [mensaje, setMensaje] = useState(null)
+    const [errorCarga, setErrorCarga] = useState(null)
+    const [intentoCarga, setIntentoCarga] = useState(0)
+
+    const reintentarCarga = () => setIntentoCarga((valor) => valor + 1)
 
     useEffect(() => {
         let activo = true
+
+        setCargando(true)
+        setErrorCarga(null)
 
         obtenerPerfil()
             .then((perfil) => {
@@ -38,10 +47,8 @@ export function PerfilCompradorForm({ paraCompra = false, onSuccess }) {
             .catch((error) => {
                 console.error("Error al cargar perfil de comprador", error)
                 if (activo) {
-                    setMensaje({
-                        type: "danger",
-                        message: error?.message || "No se pudo cargar tu perfil."
-                    })
+                    setPerfilCargado(false)
+                    setErrorCarga(error)
                 }
             })
             .finally(() => {
@@ -49,7 +56,7 @@ export function PerfilCompradorForm({ paraCompra = false, onSuccess }) {
             })
 
         return () => { activo = false }
-    }, [])
+    }, [intentoCarga])
 
     const actualizarCampo = (event) => {
         const { name, value } = event.target
@@ -65,9 +72,11 @@ export function PerfilCompradorForm({ paraCompra = false, onSuccess }) {
             aPaterno: formulario.aPaterno.trim(),
             fechaNacimiento: formulario.fechaNacimiento
         }
+
         if (!payload.nombres || !payload.aPaterno || !payload.fechaNacimiento) {
             setMensaje({
                 type: "danger",
+                titulo: "Revisa los datos",
                 message: "Completa nombres, apellido paterno y fecha de nacimiento."
             })
             return
@@ -86,6 +95,7 @@ export function PerfilCompradorForm({ paraCompra = false, onSuccess }) {
             if (onSuccess && perfilActualizado.perfilCompleto === false) {
                 setMensaje({
                     type: "warning",
+                    titulo: "Perfil incompleto",
                     message: "Tus datos se guardaron, pero aún no podemos continuar con tu compra. Contacta a soporte si el problema continúa."
                 })
                 return
@@ -98,9 +108,12 @@ export function PerfilCompradorForm({ paraCompra = false, onSuccess }) {
             }
         } catch (error) {
             console.error("Error al guardar perfil de comprador", error)
+            const contexto = { contexto: "guardar-perfil", operacion: "escribir" }
+            const clasificado = clasificarError(error, contexto)
             setMensaje({
                 type: "danger",
-                message: error?.message || "No se pudo guardar tu perfil."
+                titulo: clasificado.titulo,
+                message: mensajeValidacion(error, contexto)
             })
         } finally {
             setGuardando(false)
@@ -113,6 +126,16 @@ export function PerfilCompradorForm({ paraCompra = false, onSuccess }) {
                 <div className="h3 user-form-title">
                     {paraCompra ? "Completa tu perfil para comprar" : "Editar perfil"}
                 </div>
+
+                {errorCarga && (
+                    <ErrorState
+                        error={errorCarga}
+                        contexto="cargar-perfil"
+                        operacion="leer"
+                        onRetry={reintentarCarga}
+                    />
+                )}
+
                 <div className="user-form-fields">
                     <div className="user-form-field">
                         <label className="form-label" htmlFor="nombres">Nombres*</label>
@@ -184,7 +207,7 @@ export function PerfilCompradorForm({ paraCompra = false, onSuccess }) {
                     </div>
                 </div>
                 <div className="mt-3">
-                    <AlertMessage type={mensaje?.type} message={mensaje?.message} />
+                    <AlertMessage type={mensaje?.type} titulo={mensaje?.titulo} message={mensaje?.message} />
                 </div>
             </form>
         </div>

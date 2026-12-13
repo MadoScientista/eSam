@@ -123,7 +123,7 @@ describe("CustomerOrderDetail", () => {
 
         renderCustomerOrderDetail()
 
-        expect(await screen.findByText("Error de red")).toBeInTheDocument()
+        expect(await screen.findByText("No pudimos cargar este pedido")).toBeInTheDocument()
     })
 
     it("Muestra error si el servidor devuelve un formato inesperado", async () => {
@@ -131,6 +131,6 @@ describe("CustomerOrderDetail", () => {
 
         renderCustomerOrderDetail()
 
-        expect(await screen.findByText("El servidor devolvió un pedido con formato inesperado.")).toBeInTheDocument()
+        expect(await screen.findByText("No pudimos cargar este pedido")).toBeInTheDocument()
     })
 })

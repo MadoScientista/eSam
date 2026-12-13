@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { AlertMessage } from "../components/AlertMessage"
 import { ConfirmModal } from "../components/ConfirmModal"
+import { EmptyState } from "../components/EmptyState"
+import { ErrorState } from "../components/ErrorState"
 import { EstadoPedidoBadge } from "../components/EstadoPedidoBadge"
 import { PerfilCompradorForm } from "../components/user-form/PerfilCompradorForm"
 import { useAuth } from "../context/authContext"
@@ -9,6 +11,7 @@ import { crearDireccion, actualizarDireccion, eliminarDireccion, obtenerDireccio
 import { obtenerMiPedido, obtenerMisPedidos } from "../services/pedidoService"
 import { obtenerProductoPorId } from "../services/productoService"
 import { obtenerRegionesComunas } from "../services/regionComunaService"
+import { clasificarError, mensajeValidacion } from "../utils/clasificarError"
 import { formatearPrecio } from "../utils/moneda"
 import { imagenPrincipalProducto } from "../utils/producto"
 import "./CustomerProfile.css"
@@ -54,8 +57,11 @@ export function CustomerProfile() {
     const [pedidos, setPedidos] = useState([])
     const [cargandoPedidos, setCargandoPedidos] = useState(true)
     const [errorPedidos, setErrorPedidos] = useState(null)
+    const [intentoPedidos, setIntentoPedidos] = useState(0)
     const [direcciones, setDirecciones] = useState([])
     const [cargandoDirecciones, setCargandoDirecciones] = useState(true)
+    const [errorDirecciones, setErrorDirecciones] = useState(null)
+    const [intentoDirecciones, setIntentoDirecciones] = useState(0)
     const [regionesComunas, setRegionesComunas] = useState([])
     const [formulario, setFormulario] = useState(formularioVacio)
     const [direccionEditada, setDireccionEditada] = useState(null)
@@ -66,83 +72,81 @@ export function CustomerProfile() {
     const [eliminandoDireccion, setEliminandoDireccion] = useState(false)
     const [mensajeDireccion, setMensajeDireccion] = useState(null)
 
-    useEffect(() => {
-        let activo = true
+    const reintentarPedidos = () => setIntentoPedidos((valor) => valor + 1)
+    const reintentarDirecciones = () => setIntentoDirecciones((valor) => valor + 1)
 
-        const cargarPedidos = async () => {
-            try {
-                const resumenes = await obtenerMisPedidos()
-                if (!Array.isArray(resumenes)) {
-                    throw new Error("El servidor devolvió un formato de pedidos inesperado.")
-                }
+    const cargarPedidos = useCallback(async () => {
+        setCargandoPedidos(true)
+        setErrorPedidos(null)
 
-                const recientes = await Promise.all(resumenes.slice(0, 3).map(async (resumen) => {
-                    try {
-                        const pedido = await obtenerMiPedido(resumen.idPedido)
-                        const primerArticulo = pedido?.detalles?.[0] ?? null
-                        let producto = primerArticulo?.producto ?? null
-                        const idProducto = primerArticulo?.idProducto ?? producto?.idProducto
-
-                        if (!producto && idProducto != null) {
-                            producto = await obtenerProductoPorId(idProducto)
-                        }
-
-                        const cantidad = (pedido?.detalles ?? []).reduce(
-                            (total, articulo) => total + Number(articulo.cantidad ?? 0),
-                            0
-                        )
-
-                        return {
-                            ...resumen,
-                            detalles: pedido?.detalles ?? [],
-                            producto,
-                            cantidadProductos: cantidad || Number(resumen.cantidadItems) || 0
-                        }
-                    } catch (error) {
-                        console.error(`Error al cargar el detalle del pedido ${resumen.idPedido}`, error)
-                        return { ...resumen, errorDetalle: true }
-                    }
-                }))
-
-                if (activo) setPedidos(recientes)
-            } catch (error) {
-                console.error("Error al cargar pedidos recientes", error)
-                if (activo) setErrorPedidos(error?.message || "No se pudieron cargar tus pedidos.")
-            } finally {
-                if (activo) setCargandoPedidos(false)
+        try {
+            const resumenes = await obtenerMisPedidos()
+            if (!Array.isArray(resumenes)) {
+                throw new Error("El servidor devolvió un formato de pedidos inesperado.")
             }
+
+            const recientes = await Promise.all(resumenes.slice(0, 3).map(async (resumen) => {
+                try {
+                    const pedido = await obtenerMiPedido(resumen.idPedido)
+                    const primerArticulo = pedido?.detalles?.[0] ?? null
+                    let producto = primerArticulo?.producto ?? null
+                    const idProducto = primerArticulo?.idProducto ?? producto?.idProducto
+
+                    if (!producto && idProducto != null) {
+                        producto = await obtenerProductoPorId(idProducto)
+                    }
+
+                    const cantidad = (pedido?.detalles ?? []).reduce(
+                        (total, articulo) => total + Number(articulo.cantidad ?? 0),
+                        0
+                    )
+
+                    return {
+                        ...resumen,
+                        detalles: pedido?.detalles ?? [],
+                        producto,
+                        cantidadProductos: cantidad || Number(resumen.cantidadItems) || 0
+                    }
+                } catch (error) {
+                    console.error(`Error al cargar el detalle del pedido ${resumen.idPedido}`, error)
+                    return { ...resumen, errorDetalle: true }
+                }
+            }))
+
+            setPedidos(recientes)
+        } catch (error) {
+            console.error("Error al cargar pedidos recientes", error)
+            setErrorPedidos(error)
+        } finally {
+            setCargandoPedidos(false)
         }
-
-        cargarPedidos()
-
-        return () => { activo = false }
     }, [])
 
     useEffect(() => {
-        let activo = true
+        cargarPedidos()
+    }, [cargarPedidos, intentoPedidos])
 
-        obtenerDirecciones()
-            .then((data) => {
-                if (!Array.isArray(data)) {
-                    throw new Error("El servidor devolvió un formato de direcciones inesperado.")
-                }
-                if (activo) setDirecciones(data)
-            })
-            .catch((error) => {
-                console.error("Error al cargar direcciones", error)
-                if (activo) {
-                    setMensajeDireccion({
-                        type: "danger",
-                        message: error?.message || "No se pudieron cargar tus direcciones."
-                    })
-                }
-            })
-            .finally(() => {
-                if (activo) setCargandoDirecciones(false)
-            })
+    const cargarDirecciones = useCallback(async () => {
+        setCargandoDirecciones(true)
+        setErrorDirecciones(null)
 
-        return () => { activo = false }
+        try {
+            const data = await obtenerDirecciones()
+            if (!Array.isArray(data)) {
+                throw new Error("El servidor devolvió un formato de direcciones inesperado.")
+            }
+            setDirecciones(data)
+        } catch (error) {
+            console.error("Error al cargar direcciones", error)
+            setErrorDirecciones(error)
+        } finally {
+            setCargandoDirecciones(false)
+        }
     }, [])
+
+    useEffect(() => {
+        cargarDirecciones()
+    }, [cargarDirecciones, intentoDirecciones])
 
     const comunas = useMemo(() => {
         const region = regionesComunas.find((item) => String(item.idRegion) === formulario.idRegion)
@@ -190,9 +194,14 @@ export function CustomerProfile() {
             setMostrarFormulario(true)
         } catch (error) {
             console.error("Error al cargar regiones y comunas", error)
+            const clasificado = clasificarError(error, {
+                contexto: "cargar-regiones",
+                operacion: "leer"
+            })
             setMensajeDireccion({
                 type: "danger",
-                message: error?.message || "No se pudieron cargar las regiones y comunas."
+                titulo: clasificado.titulo,
+                message: clasificado.mensaje
             })
         }
     }
@@ -253,9 +262,12 @@ export function CustomerProfile() {
             setDireccionEditada(null)
         } catch (error) {
             console.error("Error al guardar dirección", error)
+            const contexto = { contexto: "guardar-direccion", operacion: "escribir" }
+            const clasificado = clasificarError(error, contexto)
             setMensajeDireccion({
                 type: "danger",
-                message: error?.message || "No se pudo guardar la dirección."
+                titulo: clasificado.titulo,
+                message: mensajeValidacion(error, contexto)
             })
         } finally {
             setGuardandoDireccion(false)
@@ -273,9 +285,14 @@ export function CustomerProfile() {
             setMensajeDireccion({ type: "success", message: "Dirección eliminada correctamente." })
         } catch (error) {
             console.error("Error al eliminar dirección", error)
+            const clasificado = clasificarError(error, {
+                contexto: "eliminar-direccion",
+                operacion: "escribir"
+            })
             setMensajeDireccion({
                 type: "danger",
-                message: error?.message || "No se pudo eliminar la dirección."
+                titulo: clasificado.titulo,
+                message: clasificado.mensaje
             })
         } finally {
             setEliminandoDireccion(false)
@@ -332,15 +349,22 @@ export function CustomerProfile() {
                     </Link>
                 </div>
 
-                {errorPedidos && <AlertMessage type="danger" message={errorPedidos} />}
-                {cargandoPedidos ? (
+                {errorPedidos ? (
+                    <ErrorState
+                        error={errorPedidos}
+                        contexto="cargar-pedidos"
+                        operacion="leer"
+                        onRetry={reintentarPedidos}
+                    />
+                ) : cargandoPedidos ? (
                     <p className="customer-profile-muted">Cargando tus pedidos...</p>
                 ) : pedidos.length === 0 ? (
-                    <div className="customer-profile-empty">
-                        <i className="bi bi-bag" aria-hidden="true" />
-                        <p>Aún no tienes pedidos.</p>
-                        <Link to="/productos">Explorar productos</Link>
-                    </div>
+                    <EmptyState
+                        icono="bi-bag"
+                        titulo="Aún no tienes pedidos"
+                        mensaje="Aún no tienes pedidos."
+                        accion={<Link to="/productos">Explorar productos</Link>}
+                    />
                 ) : (
                     <div className="customer-order-cards">
                         {pedidos.map((pedido) => {
@@ -413,6 +437,7 @@ export function CustomerProfile() {
 
                 <AlertMessage
                     type={mensajeDireccion?.type}
+                    titulo={mensajeDireccion?.titulo}
                     message={mensajeDireccion?.message}
                     onClose={() => setMensajeDireccion(null)}
                 />
@@ -482,13 +507,21 @@ export function CustomerProfile() {
                     </form>
                 )}
 
-                {cargandoDirecciones ? (
+                {errorDirecciones ? (
+                    <ErrorState
+                        error={errorDirecciones}
+                        contexto="cargar-direcciones"
+                        operacion="leer"
+                        onRetry={reintentarDirecciones}
+                    />
+                ) : cargandoDirecciones ? (
                     <p className="customer-profile-muted">Cargando direcciones...</p>
                 ) : direcciones.length === 0 ? (
-                    <div className="customer-profile-empty customer-address-empty">
-                        <i className="bi bi-geo-alt" aria-hidden="true" />
-                        <p>No tienes direcciones guardadas.</p>
-                    </div>
+                    <EmptyState
+                        icono="bi-geo-alt"
+                        titulo="Sin direcciones"
+                        mensaje="No tienes direcciones guardadas."
+                    />
                 ) : (
                     <div className="customer-address-list">
                         {direcciones.map((direccion) => (

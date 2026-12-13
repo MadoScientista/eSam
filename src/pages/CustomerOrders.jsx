@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { Link } from "react-router-dom"
-import { AlertMessage } from "../components/AlertMessage"
+import { EmptyState } from "../components/EmptyState"
+import { ErrorState } from "../components/ErrorState"
 import { EstadoPedidoBadge } from "../components/EstadoPedidoBadge"
 import { TableCard } from "../components/TableCard"
 import { obtenerMisPedidos } from "../services/pedidoService"
@@ -21,26 +22,29 @@ export function CustomerOrders() {
     const [cargando, setCargando] = useState(true)
     const [error, setError] = useState(null)
 
-    useEffect(() => {
-        let activo = true
+    const cargarPedidos = useCallback(async () => {
+        setCargando(true)
+        setError(null)
 
-        obtenerMisPedidos()
-            .then((data) => {
-                if (!Array.isArray(data)) {
-                    throw new Error("El servidor devolvió un formato de pedidos inesperado.")
-                }
-                if (activo) setPedidos(data)
-            })
-            .catch((errorCarga) => {
-                console.error("Error al cargar pedidos", errorCarga)
-                if (activo) setError(errorCarga?.message || "No se pudieron cargar tus pedidos.")
-            })
-            .finally(() => {
-                if (activo) setCargando(false)
-            })
+        try {
+            const data = await obtenerMisPedidos()
 
-        return () => { activo = false }
+            if (!Array.isArray(data)) {
+                throw new Error("El servidor devolvió un formato de pedidos inesperado.")
+            }
+
+            setPedidos(data)
+        } catch (errorCarga) {
+            console.error("Error al cargar pedidos", errorCarga)
+            setError(errorCarga)
+        } finally {
+            setCargando(false)
+        }
     }, [])
+
+    useEffect(() => {
+        cargarPedidos()
+    }, [cargarPedidos])
 
     return (
         <div className="container py-4">
@@ -49,15 +53,22 @@ export function CustomerOrders() {
                 <Link className="btn btn-outline-dark btn-sm" to="/productos">Seguir comprando</Link>
             </div>
 
-            <AlertMessage type={error ? "danger" : undefined} message={error} onClose={() => setError(null)} />
-
-            {cargando ? (
+            {error ? (
+                <ErrorState
+                    error={error}
+                    contexto="cargar-pedidos"
+                    operacion="leer"
+                    onRetry={cargarPedidos}
+                />
+            ) : cargando ? (
                 <p>Cargando pedidos...</p>
             ) : pedidos.length === 0 ? (
-                <div>
-                    <p>Aún no tienes pedidos registrados.</p>
-                    <Link className="btn btn-dark" to="/productos">Ver productos</Link>
-                </div>
+                <EmptyState
+                    icono="bi-bag"
+                    titulo="Aún no tienes pedidos"
+                    mensaje="Aún no tienes pedidos registrados."
+                    accion={<Link className="btn btn-dark" to="/productos">Ver productos</Link>}
+                />
             ) : (
                 <TableCard title="Historial de pedidos" subtitle="Revisa el estado y detalle de tus compras">
                     <table className="table site-table align-middle mb-0">

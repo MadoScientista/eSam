@@ -67,6 +67,6 @@ describe("AdminControlUser", () => {
 
         renderControl()
 
-        expect(await screen.findByText("Fallo usuarios")).toBeInTheDocument()
+        expect(await screen.findByText("No pudimos cargar los usuarios")).toBeInTheDocument()
     })
 })
