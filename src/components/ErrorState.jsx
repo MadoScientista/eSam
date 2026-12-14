@@ -1,5 +1,6 @@
-import { useMemo } from "react"
+import { useEffect, useId, useMemo } from "react"
 import { clasificarError } from "../utils/clasificarError"
+import { usePageErrorNotificationUpdater } from "./PageErrorNotificationsContext"
 
 const ICONOS = {
     sin_conexion: "bi-wifi-off",
@@ -21,9 +22,8 @@ const ICONOS = {
 }
 
 /**
- * Bloque reutilizable para errores de lectura o escritura.
- * Nunca imprime el mensaje técnico: muestra la situación clasificada y una
- * acción concreta.
+ * Los errores de lectura se agrupan en el aviso global; los demás se muestran
+ * junto al componente que los originó.
  */
 export function ErrorState({
     error,
@@ -37,6 +37,8 @@ export function ErrorState({
     compact = false,
     className = ""
 }) {
+    const id = useId()
+    const updatePageErrors = usePageErrorNotificationUpdater()
     const clasificado = useMemo(() => {
         if (typeof error === "string" && error.trim()) {
             return {
@@ -48,10 +50,43 @@ export function ErrorState({
         return clasificarError(error, { contexto, operacion })
     }, [error, contexto, operacion])
 
-    if (!error && !titulo && !mensaje) return null
-
+    const esErrorDeCarga = Boolean(error) && operacion === "leer" && updatePageErrors
     const tituloVisible = titulo ?? clasificado.titulo
     const mensajeVisible = mensaje ?? clasificado.mensaje
+
+    useEffect(() => {
+        if (!esErrorDeCarga) return undefined
+        updatePageErrors((previous) => {
+            const next = new Map(previous)
+            next.set(id, {
+                titulo: tituloVisible,
+                mensaje: mensajeVisible,
+                reintentable: clasificado.reintentable
+            })
+            return next
+        })
+
+        return () => {
+            updatePageErrors((previous) => {
+                if (!previous.has(id)) return previous
+                const next = new Map(previous)
+                next.delete(id)
+                return next
+            })
+        }
+    }, [
+        clasificado.reintentable,
+        clasificado.tipo,
+        esErrorDeCarga,
+        id,
+        mensajeVisible,
+        tituloVisible,
+        updatePageErrors
+    ])
+
+    if (!error && !titulo && !mensaje) return null
+    if (esErrorDeCarga) return null
+
     const icono = ICONOS[clasificado.tipo] ?? "bi-exclamation-circle"
     const puedeReintentar = Boolean(onRetry) && clasificado.reintentable !== false
 

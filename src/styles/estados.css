@@ -158,6 +158,47 @@
   font-size: 0.82rem;
 }
 
+/* Un único aviso para los fallos de lectura de toda la página. */
+.esam-page-error-toast {
+  position: fixed;
+  top: 1.25rem;
+  right: 1.25rem;
+  z-index: 1090;
+  width: min(92vw, 520px);
+  padding: 1rem;
+  border: 1px solid var(--esam-line-strong);
+  border-left: 3px solid var(--esam-danger);
+  border-radius: var(--esam-radius-md);
+  background: var(--esam-surface);
+  box-shadow: var(--esam-shadow-lg);
+}
+
+.esam-page-error-toast-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.esam-page-error-toast-copy strong {
+  color: var(--esam-ink);
+}
+
+.esam-page-error-toast-copy p {
+  margin: 0.25rem 0 0;
+  color: var(--esam-muted);
+  font-size: 0.875rem;
+}
+
+.esam-page-error-toast-copy ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+  color: var(--esam-muted);
+  font-size: 0.875rem;
+}
+
+.esam-page-error-toast-copy li + li {
+  margin-top: 0.35rem;
+}
+
 @media (max-width: 575.98px) {
   .esam-error-state {
     flex-wrap: wrap;
@@ -169,5 +210,9 @@
 
   .esam-sync-notice {
     flex-wrap: wrap;
+  }
+
+  .esam-page-error-toast {
+    right: 4vw;
   }
 }

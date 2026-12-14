@@ -2,13 +2,19 @@ import { Outlet } from "react-router-dom";
 import { useLocation } from "react-router-dom";
 import { NavBar } from "./NavBar";
 import { Footer } from "./Footer";
+import { PageErrorToast } from "../../PageErrorNotifications";
 
 export function MainLayout(){
     const { pathname } = useLocation()
     const esAdministracion = pathname.startsWith("/admin")
 
     if (esAdministracion) {
-        return <Outlet />
+        return (
+            <>
+                <Outlet />
+                <PageErrorToast />
+            </>
+        )
     }
 
     return(
@@ -18,6 +24,7 @@ export function MainLayout(){
             <Outlet/>
         </main>
         <Footer/>
+        <PageErrorToast />
         </>
     )
 }

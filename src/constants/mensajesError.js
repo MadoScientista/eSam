@@ -144,6 +144,12 @@ export const MENSAJES_CONTEXTO = {
         no_se_pudo_cargar: {
             titulo: "No pudimos cargar este producto",
             mensaje: "Puede que ya no esté disponible. Inténtalo de nuevo."
+        },
+        no_encontrado: {
+            titulo: "No encontramos este producto",
+            mensaje: "Puede que ya no esté disponible o que el enlace sea incorrecto.",
+            accion: "Volver",
+            reintentable: false
         }
     },
     "cargar-relacionados": {

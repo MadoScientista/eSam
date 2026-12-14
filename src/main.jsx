@@ -11,17 +11,20 @@ import './styles/estados.css';
 import { CartProvider } from './context/CartProvider.jsx';
 import { AuthProvider } from './context/AuthProvider.jsx';
 import { ErrorBoundary } from './components/ErrorBoundary.jsx';
+import { PageErrorNotificationsProvider } from './components/PageErrorNotifications.jsx';
 import { SyncNotice } from './components/SyncNotice.jsx';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ErrorBoundary>
-      <AuthProvider>
-        <CartProvider>
-          <App />
-          <SyncNotice />
-        </CartProvider>
-      </AuthProvider>
+      <PageErrorNotificationsProvider>
+        <AuthProvider>
+          <CartProvider>
+            <App />
+            <SyncNotice />
+          </CartProvider>
+        </AuthProvider>
+      </PageErrorNotificationsProvider>
     </ErrorBoundary>
   </StrictMode>,
 )
