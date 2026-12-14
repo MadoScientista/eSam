@@ -26,7 +26,6 @@ export function AdminProductForm(){
     const [mensajeAlerta, setMensajeAlerta] = useState(null)
     const [cargando, setCargando] = useState(false)
     const [errorCarga, setErrorCarga] = useState(null)
-    const [intentoCarga, setIntentoCarga] = useState(0)
 
     const [mensajeFormulario, setMensajeFormulario] = useState("")
     const [marcas, setMarcas] = useState([])
@@ -50,8 +49,6 @@ export function AdminProductForm(){
     }
 
     const esEdicion = Boolean(idProducto)
-
-    const reintentarCarga = () => setIntentoCarga((valor) => valor + 1)
 
     const registrarErrorCarga = (error, contexto) => {
         setErrorCarga({ error, contexto })
@@ -82,7 +79,7 @@ export function AdminProductForm(){
             }
         }
         cargarCategorias()
-    },[intentoCarga])
+    },[])
 
     // En caso de existir un idProducto en la ruta
     // carga los datos en el formulario. No espera a las marcas: un fallo en esa
@@ -122,7 +119,7 @@ export function AdminProductForm(){
         }
 
         cargarProducto()
-    },[idProducto, intentoCarga])
+    },[idProducto])
 
     // Limpiar previews de imágenes locales al desmontar o cambiar
     useEffect(() => {
@@ -509,7 +506,6 @@ export function AdminProductForm(){
                     error={errorCarga.error}
                     contexto={errorCarga.contexto}
                     operacion="leer"
-                    onRetry={reintentarCarga}
                 />
             )}
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import {obtenerProductos} from "../../services/productoService"
 import { ProductTable } from "../../components/ProductTable"
 import { TableCard } from "../../components/TableCard"
@@ -22,21 +22,20 @@ export function AdminControlProduct(){
     const [mensajeAlerta, setMensajeAlerta] = useState(location.state?.mensajeAlerta ?? null)
     const [errorCarga, setErrorCarga] = useState(null)
 
-    const cargarProductos = useCallback(async () => {
-        setErrorCarga(null)
-
-        try{
-            const data = await obtenerProductos();
-            setProducts(data)
-        }catch(error){
-            console.error("Error al cargar productos", error)
-            setErrorCarga(error)
-        }
-    }, [])
-
     useEffect(() => {
+        const cargarProductos = async () => {
+            setErrorCarga(null)
+
+            try{
+                const data = await obtenerProductos();
+                setProducts(data)
+            }catch(error){
+                console.error("Error al cargar productos", error)
+                setErrorCarga(error)
+            }
+        }
         cargarProductos()
-    }, [cargarProductos])
+    }, [])
         
     const handleClick = (idProducto) =>{
         navigate(`${idProducto}`)
@@ -68,7 +67,6 @@ export function AdminControlProduct(){
                     error={errorCarga}
                     contexto="cargar-productos"
                     operacion="leer"
-                    onRetry={cargarProductos}
                 />
             ) : (
                 <TableCard

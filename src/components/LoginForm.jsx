@@ -1,8 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { useAuth, tieneRol } from "../context/authContext"
 import { clasificarError } from "../utils/clasificarError"
 import { AlertMessage } from "./AlertMessage"
+
+function navegarTrasLogin(usuario, navigate, rutaDestino) {
+    navigate(
+        tieneRol(usuario, "admin") || tieneRol(usuario, "vendedor")
+            ? "/admin"
+            : usuario?.perfilCompleto === false
+                ? "/usuario"
+                : rutaDestino === "/usuario/checkout"
+                    ? "/usuario/checkout"
+                    : "/usuario"
+    )
+}
 
 export function LoginForm(){
 
@@ -10,7 +22,6 @@ export function LoginForm(){
     const navigate = useNavigate()
     const location = useLocation()
     const googleButton = useRef(null)
-    const googleCallback = useRef(null)
     const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
 
     const [ formulario, setFormulario ] = useState({
@@ -31,50 +42,42 @@ export function LoginForm(){
     const [cargando, setCargando] = useState(false)
     const [googleDisponible, setGoogleDisponible] = useState(false)
 
-    const navegarTrasLogin = useCallback((usuario) => {
-        navigate(
-            tieneRol(usuario, "admin") || tieneRol(usuario, "vendedor")
-                ? "/admin"
-                : usuario?.perfilCompleto === false
-                    ? "/usuario"
-                    : location.state?.from?.pathname === "/usuario/checkout"
-                        ? "/usuario/checkout"
-                        : "/usuario"
-        )
-    }, [navigate, location.state?.from?.pathname])
-
-    const procesarCredencialGoogle = useCallback(async (credential) => {
-        setMensajeAlerta(null)
-        setCargando(true)
-
-        try {
-            const res = await loginGoogle(credential)
-
-            if(res.ok){
-                navegarTrasLogin(res.usuario)
-            }else{
-                const clasificado = clasificarError(null, { contexto: "login-google" })
-                setMensajeAlerta({ type: "danger", titulo: clasificado.titulo, message: clasificado.mensaje })
-            }
-        } catch(error) {
-            console.error("Error al iniciar sesión con Google", error)
-
-            const clasificado = clasificarError(error, { contexto: "login-google" })
-            setMensajeAlerta({ type: "danger", titulo: clasificado.titulo, message: clasificado.mensaje })
-        } finally {
-            setCargando(false)
-        }
-    }, [loginGoogle, navegarTrasLogin])
-
-    useEffect(() => {
-        googleCallback.current = procesarCredencialGoogle
-    }, [procesarCredencialGoogle])
-
     useEffect(() => {
         if (!googleClientId) return undefined
 
         const script = document.querySelector('script[src="https://accounts.google.com/gsi/client"]')
         if (!script) return undefined
+
+        const procesarCredencialGoogle = async (credential) => {
+            setMensajeAlerta(null)
+            setCargando(true)
+
+            try {
+                const res = await loginGoogle(credential)
+
+                if (res.ok) {
+                    navegarTrasLogin(res.usuario, navigate, location.state?.from?.pathname)
+                } else {
+                    const clasificado = clasificarError(null, { contexto: "login-google" })
+                    setMensajeAlerta({
+                        type: "danger",
+                        titulo: clasificado.titulo,
+                        message: clasificado.mensaje
+                    })
+                }
+            } catch(error) {
+                console.error("Error al iniciar sesión con Google", error)
+
+                const clasificado = clasificarError(error, { contexto: "login-google" })
+                setMensajeAlerta({
+                    type: "danger",
+                    titulo: clasificado.titulo,
+                    message: clasificado.mensaje
+                })
+            } finally {
+                setCargando(false)
+            }
+        }
 
         const inicializarGoogle = () => {
             const google = window.google
@@ -83,9 +86,7 @@ export function LoginForm(){
             google.accounts.id.initialize({
                 client_id: googleClientId,
                 callback: ({ credential }) => {
-                    if (credential) {
-                        googleCallback.current(credential)
-                    }
+                    if (credential) procesarCredencialGoogle(credential)
                 }
             })
             google.accounts.id.renderButton(googleButton.current, {
@@ -101,7 +102,7 @@ export function LoginForm(){
         script.addEventListener("load", inicializarGoogle)
 
         return () => script.removeEventListener("load", inicializarGoogle)
-    }, [googleClientId])
+    }, [googleClientId, loginGoogle, navigate, location.state?.from?.pathname])
 
     const handleChange = (e)=>{
 
@@ -126,7 +127,7 @@ export function LoginForm(){
             const res = await login(formulario.email, formulario.password)
 
             if(res.ok){
-                navegarTrasLogin(res.usuario)
+                navegarTrasLogin(res.usuario, navigate, location.state?.from?.pathname)
             }else{
                 const clasificado = clasificarError({ tipo: "credenciales_invalidas" })
                 setMensajeAlerta({ type: "danger", titulo: clasificado.titulo, message: clasificado.mensaje })

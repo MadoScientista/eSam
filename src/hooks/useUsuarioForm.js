@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { obtenerRegionesComunas } from "../services/regionComunaService"
 import { obtenerPerfil, obtenerRolesUsuario, obtenerUsuarioId } from "../services/usuarioService"
 import { validarRut, descomponerRut } from "../utils/rut"
@@ -21,6 +21,17 @@ const formularioVacio = {
     idRolUsuario: ""
 }
 
+function registrarErrorCarga(setErrorCarga, error, contexto) {
+    const etiquetas = {
+        "cargar-regiones": "regiones y comunas",
+        "cargar-roles": "roles",
+        "cargar-perfil": "usuario"
+    }
+
+    console.error(`Error al cargar ${etiquetas[contexto] ?? contexto}`, error)
+    setErrorCarga({ error, contexto })
+}
+
 export function useUsuarioForm({ idUsuario, esAdmin = false, esPropio = false, esOAuth = false }) {
 
     const esEdicion = Boolean(idUsuario)
@@ -31,7 +42,6 @@ export function useUsuarioForm({ idUsuario, esAdmin = false, esPropio = false, e
     const [formulario, setFormulario] = useState(formularioVacio)
     const [mensajeAlerta, setMensajeAlerta] = useState(null)
     const [errorCarga, setErrorCarga] = useState(null)
-    const [intentoCarga, setIntentoCarga] = useState(0)
 
     // Última lista de regiones disponible para derivar la región de una comuna
     // sin volver a disparar la carga del usuario cada vez que cambia.
@@ -41,88 +51,76 @@ export function useUsuarioForm({ idUsuario, esAdmin = false, esPropio = false, e
         regionesRef.current = regionesComunas
     }, [regionesComunas])
 
-    const reintentarCarga = () => setIntentoCarga((valor) => valor + 1)
-
-    const registrarErrorCarga = (error, contexto) => {
-        const etiquetas = {
-            "cargar-regiones": "regiones y comunas",
-            "cargar-roles": "roles",
-            "cargar-perfil": "usuario"
+    useEffect(() => {
+        const cargarRegiones = async () => {
+            try{
+                const data = await obtenerRegionesComunas()
+                setRegionesComunas(data)
+                setErrorCarga((actual) => actual?.contexto === "cargar-regiones" ? null : actual)
+            }catch(error){
+                registrarErrorCarga(setErrorCarga, error, "cargar-regiones")
+            }
         }
 
-        console.error(`Error al cargar ${etiquetas[contexto] ?? contexto}`, error)
-        setErrorCarga({ error, contexto })
-    }
-
-    const cargarRegiones = useCallback(async () => {
-        try{
-            const data = await obtenerRegionesComunas()
-            setRegionesComunas(data)
-            setErrorCarga((actual) => actual?.contexto === "cargar-regiones" ? null : actual)
-        }catch(error){
-            registrarErrorCarga(error, "cargar-regiones")
-        }
+        cargarRegiones()
     }, [])
 
-    const cargarRoles = useCallback(async () => {
-        try{
-            const data = await obtenerRolesUsuario()
-            setRoles(data)
-            setErrorCarga((actual) => actual?.contexto === "cargar-roles" ? null : actual)
-        }catch(error){
-            registrarErrorCarga(error, "cargar-roles")
+    useEffect(() => {
+        const cargarRoles = async () => {
+            try{
+                const data = await obtenerRolesUsuario()
+                setRoles(data)
+                setErrorCarga((actual) => actual?.contexto === "cargar-roles" ? null : actual)
+            }catch(error){
+                registrarErrorCarga(setErrorCarga, error, "cargar-roles")
+            }
         }
+
+        cargarRoles()
     }, [])
 
     // Carga los datos del usuario para edición. No depende de que las regiones
     // hayan cargado: un fallo en esa consulta no debe dejar el formulario vacío.
-    const cargarUsuario = useCallback(async () => {
-        try{
-            const data = esPropio
-                ? await obtenerPerfil()
-                : await obtenerUsuarioId(idUsuario)
+    useEffect(() => {
+        if (!esEdicion) return
 
-            const idComuna = data.comuna?.idComuna ?? data.idComuna ?? null
-            const idRegion = data.region?.idRegion ?? data.comuna?.idRegion ?? null
+        const cargarUsuario = async () => {
+            try{
+                const data = esPropio
+                    ? await obtenerPerfil()
+                    : await obtenerUsuarioId(idUsuario)
 
-            const idRolUsuario = data.rolDetalle?.idRolUsuario ?? data.rol?.idRolUsuario ?? null
+                const idComuna = data.comuna?.idComuna ?? data.idComuna ?? null
+                const idRegion = data.region?.idRegion ?? data.comuna?.idRegion ?? null
+                const idRolUsuario = data.rolDetalle?.idRolUsuario ?? data.rol?.idRolUsuario ?? null
 
-            setFormulario({
-                nombres: data.nombres || "",
-                aPaterno: data.aPaterno || "",
-                aMaterno: data.aMaterno || "",
-                rut: data.rut != null ? `${data.rut}${data.dv ?? ""}` : "",
-                correo: data.correo || "",
-                correoConfirm: data.correo || "",
-                password: "",
-                passwordConfirm: "",
-                telefono: data.telefono != null ? String(data.telefono) : "",
-                fechaNacimiento: data.fechaNacimiento || "",
-                direccion: data.direccion || "",
-                idRegion: idRegion != null ? String(idRegion) : "",
-                idComuna: idComuna != null ? String(idComuna) : "",
-                idRolUsuario: idRolUsuario != null ? String(idRolUsuario) : ""
-            })
+                setFormulario({
+                    nombres: data.nombres || "",
+                    aPaterno: data.aPaterno || "",
+                    aMaterno: data.aMaterno || "",
+                    rut: data.rut != null ? `${data.rut}${data.dv ?? ""}` : "",
+                    correo: data.correo || "",
+                    correoConfirm: data.correo || "",
+                    password: "",
+                    passwordConfirm: "",
+                    telefono: data.telefono != null ? String(data.telefono) : "",
+                    fechaNacimiento: data.fechaNacimiento || "",
+                    direccion: data.direccion || "",
+                    idRegion: idRegion != null ? String(idRegion) : "",
+                    idComuna: idComuna != null ? String(idComuna) : "",
+                    idRolUsuario: idRolUsuario != null ? String(idRolUsuario) : ""
+                })
 
-            const region = regionesRef.current.find((r) => r.idRegion == idRegion)
-            setComunas(region?.comunas ?? [])
-            setErrorCarga((actual) => actual?.contexto === "cargar-perfil" ? null : actual)
-        }catch(error){
-            registrarErrorCarga(error, "cargar-perfil")
+                const region = regionesRef.current.find((r) => r.idRegion == idRegion)
+                setComunas(region?.comunas ?? [])
+                setErrorCarga((actual) => actual?.contexto === "cargar-perfil" ? null : actual)
+            }catch(error){
+                registrarErrorCarga(setErrorCarga, error, "cargar-perfil")
+            }
         }
-    }, [esPropio, idUsuario])
 
-    useEffect(() => {
-        cargarRegiones()
-    }, [cargarRegiones, intentoCarga])
-
-    useEffect(() => {
-        cargarRoles()
-    }, [cargarRoles, intentoCarga])
-
-    useEffect(() => {
-        if (esEdicion) cargarUsuario()
-    }, [esEdicion, cargarUsuario, intentoCarga])
+        cargarUsuario()
+    }, [esEdicion, esPropio, idUsuario])
 
     // Si la respuesta del usuario trajo la comuna pero no la región, se deriva
     // cuando las regiones terminan de cargar (o al reintentar).
@@ -313,7 +311,6 @@ export function useUsuarioForm({ idUsuario, esAdmin = false, esPropio = false, e
         mensajeAlerta,
         setMensajeAlerta,
         errorCarga,
-        reintentarCarga,
         handleChange,
         handleChangeRut,
         construirPayload,

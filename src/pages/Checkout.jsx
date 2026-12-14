@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { AlertMessage } from "../components/AlertMessage"
 import { EmptyState } from "../components/EmptyState"
@@ -45,35 +45,34 @@ export function Checkout() {
     const [mensaje, setMensaje] = useState(null)
     const [pedido, setPedido] = useState(null)
 
-    const cargarDatos = useCallback(async () => {
-        setCargandoDatos(true)
-        setErrorCarga(null)
-
-        try {
-            const [direccionesData, regionesData] = await Promise.all([
-                obtenerDirecciones(),
-                obtenerRegionesComunas()
-            ])
-
-            if (!Array.isArray(direccionesData) || !Array.isArray(regionesData)) {
-                throw new Error("El servidor devolvió datos de checkout con formato inesperado.")
-            }
-
-            const activas = direccionesData.filter((direccion) => direccion.activo !== false)
-            setDirecciones(activas)
-            setRegionesComunas(regionesData)
-            if (activas.length > 0) setIdDireccion(String(activas[0].idDireccion))
-        } catch (error) {
-            console.error("Error al cargar datos del checkout", error)
-            setErrorCarga(error)
-        } finally {
-            setCargandoDatos(false)
-        }
-    }, [])
-
     useEffect(() => {
+        const cargarDatos = async () => {
+            setCargandoDatos(true)
+            setErrorCarga(null)
+
+            try {
+                const [direccionesData, regionesData] = await Promise.all([
+                    obtenerDirecciones(),
+                    obtenerRegionesComunas()
+                ])
+
+                if (!Array.isArray(direccionesData) || !Array.isArray(regionesData)) {
+                    throw new Error("El servidor devolvió datos de checkout con formato inesperado.")
+                }
+
+                const activas = direccionesData.filter((direccion) => direccion.activo !== false)
+                setDirecciones(activas)
+                setRegionesComunas(regionesData)
+                if (activas.length > 0) setIdDireccion(String(activas[0].idDireccion))
+            } catch (error) {
+                console.error("Error al cargar datos del checkout", error)
+                setErrorCarga(error)
+            } finally {
+                setCargandoDatos(false)
+            }
+        }
         cargarDatos()
-    }, [cargarDatos])
+    }, [])
 
     const comunas = useMemo(() => {
         const region = regionesComunas.find((item) => String(item.idRegion) === formularioDireccion.idRegion)
@@ -225,7 +224,6 @@ export function Checkout() {
                     error={errorCarga}
                     contexto="cargar-direcciones"
                     operacion="leer"
-                    onRetry={cargarDatos}
                 />
             )}
             <div className="row g-4">

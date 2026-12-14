@@ -8,6 +8,10 @@ vi.mock("../../services/productoService", () => ({ obtenerProductos: vi.fn() }))
 import { obtenerProductos } from "../../services/productoService"
 import { AdminControlProduct } from "../../pages/admin/AdminControlProduct"
 import { AuthContext } from "../../context/authContext"
+import {
+    PageErrorNotificationsProvider,
+    PageErrorToast
+} from "../../components/PageErrorNotifications"
 
 const productos = [
     { idProducto: 1, sku: "SKU-001", nombre: "Lápiz", precio: 1000, stock: 10 },
@@ -16,15 +20,18 @@ const productos = [
 
 const renderControl = (usuario, { estado } = {}) =>
     render(
-        <AuthContext.Provider value={{ usuario, estaAutenticado: Boolean(usuario), token: "token-fake" }}>
-            <MemoryRouter initialEntries={[estado ? { pathname: "/admin/productos", state: estado } : "/admin/productos"]}>
-                <Routes>
-                    <Route path="/admin/productos" element={<AdminControlProduct />} />
-                    <Route path="/admin/productos/nuevo" element={<div>Formulario nuevo</div>} />
-                    <Route path="/admin/productos/:idProducto" element={<div>Formulario producto</div>} />
-                </Routes>
-            </MemoryRouter>
-        </AuthContext.Provider>
+        <PageErrorNotificationsProvider>
+            <PageErrorToast />
+            <AuthContext.Provider value={{ usuario, estaAutenticado: Boolean(usuario), token: "token-fake" }}>
+                <MemoryRouter initialEntries={[estado ? { pathname: "/admin/productos", state: estado } : "/admin/productos"]}>
+                    <Routes>
+                        <Route path="/admin/productos" element={<AdminControlProduct />} />
+                        <Route path="/admin/productos/nuevo" element={<div>Formulario nuevo</div>} />
+                        <Route path="/admin/productos/:idProducto" element={<div>Formulario producto</div>} />
+                    </Routes>
+                </MemoryRouter>
+            </AuthContext.Provider>
+        </PageErrorNotificationsProvider>
     )
 
 const admin = { id: 1, rol: "admin" }
@@ -101,6 +108,18 @@ describe("AdminControlProduct", () => {
         renderControl(admin)
 
         expect(await screen.findByText("No pudimos cargar los productos")).toBeInTheDocument()
+    })
+
+    it("Muestra en el toast cuando no hay permisos para cargar productos", async () => {
+        const error = new Error("detalle interno")
+        error.status = 403
+        obtenerProductos.mockRejectedValue(error)
+
+        renderControl(admin)
+
+        const toast = await screen.findByRole("alert")
+        expect(toast).toHaveTextContent("No tienes acceso")
+        expect(toast).toHaveTextContent("No tienes permisos para ver esta sección")
     })
 
     it("Muestra la alerta recibida por navegación", async () => {

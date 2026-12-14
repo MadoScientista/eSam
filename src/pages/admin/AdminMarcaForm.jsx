@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { AlertMessage } from "../../components/AlertMessage"
 import { ErrorState } from "../../components/ErrorState"
@@ -24,21 +24,20 @@ export function AdminMarcaForm() {
     const [cargando, setCargando] = useState(false)
     const [errorCarga, setErrorCarga] = useState(null)
 
-    const cargarMarcas = useCallback(async () => {
-        setErrorCarga(null)
-
-        try {
-            const data = await obtenerMarcas()
-            setMarcas(Array.isArray(data) ? data : [])
-        } catch (error) {
-            console.error("Error al cargar marcas", error)
-            setErrorCarga(error)
-        }
-    }, [])
-
     useEffect(() => {
+        const cargarMarcas = async () => {
+            setErrorCarga(null)
+
+            try {
+                const data = await obtenerMarcas()
+                setMarcas(Array.isArray(data) ? data : [])
+            } catch (error) {
+                console.error("Error al cargar marcas", error)
+                setErrorCarga(error)
+            }
+        }
         cargarMarcas()
-    }, [cargarMarcas])
+    }, [])
 
     const propia = marcas.find((m) => String(m.idMarca) === String(idMarca))
 
@@ -153,7 +152,6 @@ export function AdminMarcaForm() {
                     error={errorCarga}
                     contexto="cargar-marcas"
                     operacion="leer"
-                    onRetry={cargarMarcas}
                 />
             )}
 

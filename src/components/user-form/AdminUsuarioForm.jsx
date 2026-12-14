@@ -14,7 +14,6 @@ export function AdminUsuarioForm({ idUsuario, onSubmit, onDelete }) {
         mensajeAlerta,
         setMensajeAlerta,
         errorCarga,
-        reintentarCarga,
         handleChange,
         handleChangeRut,
         construirPayload
@@ -68,7 +67,6 @@ export function AdminUsuarioForm({ idUsuario, onSubmit, onDelete }) {
                         error={errorCarga.error}
                         contexto={errorCarga.contexto}
                         operacion="leer"
-                        onRetry={reintentarCarga}
                     />
                 )}
 

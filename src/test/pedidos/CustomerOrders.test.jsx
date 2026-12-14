@@ -9,6 +9,10 @@ vi.mock("../../services/pedidoService", () => ({
 
 import { obtenerMisPedidos } from "../../services/pedidoService"
 import { CustomerOrders } from "../../pages/CustomerOrders"
+import {
+    PageErrorNotificationsProvider,
+    PageErrorToast
+} from "../../components/PageErrorNotifications"
 
 // Fila mínima del historial (PedidoResumenDTOResponse).
 const pedidoResumen = (overrides = {}) => ({
@@ -23,13 +27,16 @@ const pedidoResumen = (overrides = {}) => ({
 // Render con rutas para el enlace al detalle y a productos.
 const renderCustomerOrders = () =>
     render(
-        <MemoryRouter initialEntries={["/usuario/pedidos"]}>
-            <Routes>
-                <Route path="/usuario/pedidos" element={<CustomerOrders />} />
-                <Route path="/usuario/pedidos/:idPedido" element={<div>Página detalle</div>} />
-                <Route path="/productos" element={<div>Página productos</div>} />
-            </Routes>
-        </MemoryRouter>
+        <PageErrorNotificationsProvider>
+            <PageErrorToast />
+            <MemoryRouter initialEntries={["/usuario/pedidos"]}>
+                <Routes>
+                    <Route path="/usuario/pedidos" element={<CustomerOrders />} />
+                    <Route path="/usuario/pedidos/:idPedido" element={<div>Página detalle</div>} />
+                    <Route path="/productos" element={<div>Página productos</div>} />
+                </Routes>
+            </MemoryRouter>
+        </PageErrorNotificationsProvider>
     )
 
 describe("CustomerOrders", () => {
@@ -86,13 +93,15 @@ describe("CustomerOrders", () => {
         expect(screen.getByRole("link", { name: "Ver productos" })).toBeInTheDocument()
     })
 
-    it("Muestra el error de carga y permite reintentar", async () => {
+    it("Muestra un toast con el error de carga y la indicación de recargar", async () => {
         obtenerMisPedidos.mockRejectedValue(new Error("Error de red"))
 
         renderCustomerOrders()
 
-        expect(await screen.findByText("No pudimos cargar tus pedidos")).toBeInTheDocument()
-        expect(screen.getByRole("button", { name: /Reintentar/i })).toBeInTheDocument()
+        const toast = await screen.findByRole("alert")
+        expect(toast).toHaveTextContent("No pudimos cargar tus pedidos")
+        expect(toast).toHaveTextContent("Recarga la página")
+        expect(screen.queryAllByRole("button", { name: /Reintentar/i })).toHaveLength(0)
     })
 
     it("Muestra error si el servidor devuelve un formato inesperado", async () => {

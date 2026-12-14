@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import { ErrorState } from "../components/ErrorState"
 import { EstadoPedidoBadge } from "../components/EstadoPedidoBadge"
@@ -38,29 +38,28 @@ export function CustomerOrderDetail() {
     const [cargando, setCargando] = useState(true)
     const [error, setError] = useState(null)
 
-    const cargarPedido = useCallback(async () => {
-        setCargando(true)
-        setError(null)
-
-        try {
-            const data = await obtenerMiPedido(idPedido)
-
-            if (!data?.idPedido) {
-                throw new Error("El servidor devolvió un pedido con formato inesperado.")
-            }
-
-            setPedido(data)
-        } catch (errorCarga) {
-            console.error("Error al cargar el pedido", errorCarga)
-            setError(errorCarga)
-        } finally {
-            setCargando(false)
-        }
-    }, [idPedido])
-
     useEffect(() => {
+        const cargarPedido = async () => {
+            setCargando(true)
+            setError(null)
+
+            try {
+                const data = await obtenerMiPedido(idPedido)
+
+                if (!data?.idPedido) {
+                    throw new Error("El servidor devolvió un pedido con formato inesperado.")
+                }
+
+                setPedido(data)
+            } catch (errorCarga) {
+                console.error("Error al cargar el pedido", errorCarga)
+                setError(errorCarga)
+            } finally {
+                setCargando(false)
+            }
+        }
         cargarPedido()
-    }, [cargarPedido])
+    }, [idPedido])
 
     if (cargando) {
         return (
@@ -78,7 +77,6 @@ export function CustomerOrderDetail() {
                     error={error}
                     contexto="cargar-pedido"
                     operacion="leer"
-                    onRetry={cargarPedido}
                 />
                 <Link className="btn btn-outline-dark" to="/usuario/pedidos">Volver a mis pedidos</Link>
             </div>

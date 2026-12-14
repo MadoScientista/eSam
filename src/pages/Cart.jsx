@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { ProductCardH } from "../components/ProductCardH"
 import { ProductCarousel } from "../components/ProductCarousel"
@@ -20,21 +20,20 @@ export function Cart(){
     const [mensaje, setMensaje] = useState(null)
     const [errorProductos, setErrorProductos] = useState(null)
 
-    const cargarProductos = useCallback(async () => {
-        setErrorProductos(null)
+    useEffect(() => {
+        const cargarProductos = async () => {
+            setErrorProductos(null)
 
-        try{
-            const data = await obtenerProductos()
-            setProducts(data)
-        }catch(error){
-            console.error("Error al cargar productos", error)
-            setErrorProductos(error)
+            try{
+                const data = await obtenerProductos()
+                setProducts(data)
+            }catch(error){
+                console.error("Error al cargar productos", error)
+                setErrorProductos(error)
+            }
         }
-    }, [])
-
-    useEffect(()=>{
         cargarProductos()
-    },[cargarProductos])
+    }, [])
 
 
     let nProducts = 0
@@ -136,7 +135,6 @@ export function Cart(){
                         error={errorProductos}
                         contexto="cargar-productos"
                         operacion="leer"
-                        onRetry={cargarProductos}
                     />
                 </div>
             ) : relacionados.length > 0 && (

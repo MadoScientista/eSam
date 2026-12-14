@@ -9,7 +9,7 @@ import { obtenerCategorias } from '../services/categoriaService'
 import { obtenerProductos } from '../services/productoService'
 import { idsCategoriaConDescendientes } from '../utils/categoria'
 import { nombreMarcaProducto, normalizarTexto, productosDeCategoria } from '../utils/producto'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 export function Home(){
 
@@ -19,37 +19,37 @@ export function Home(){
     const [errorProductos, setErrorProductos] = useState(null)
     const [errorCategorias, setErrorCategorias] = useState(null)
 
-    const cargarProductos = useCallback(async () => {
-        setCargandoProductos(true)
-        setErrorProductos(null)
-
-        try{
-            const data = await obtenerProductos();
-            setProducts(data)
-        }catch(error){
-            console.error("Error al cargar productos", error)
-            setErrorProductos(error)
-        }finally{
-            setCargandoProductos(false)
-        }
-    }, [])
-
-    const cargarCategorias = useCallback(async () => {
-        setErrorCategorias(null)
-
-        try {
-            const data = await obtenerCategorias()
-            setCategories(data)
-        } catch(error) {
-            console.error("Error al cargar categorias", error)
-            setErrorCategorias(error)
-        }
-    }, [])
-
     useEffect(() => {
+        const cargarProductos = async () => {
+            setCargandoProductos(true)
+            setErrorProductos(null)
+
+            try{
+                const data = await obtenerProductos();
+                setProducts(data)
+            }catch(error){
+                console.error("Error al cargar productos", error)
+                setErrorProductos(error)
+            }finally{
+                setCargandoProductos(false)
+            }
+        }
+
+        const cargarCategorias = async () => {
+            setErrorCategorias(null)
+
+            try {
+                const data = await obtenerCategorias()
+                setCategories(data)
+            } catch(error) {
+                console.error("Error al cargar categorias", error)
+                setErrorCategorias(error)
+            }
+        }
+
         cargarProductos()
         cargarCategorias()
-    }, [cargarProductos, cargarCategorias])
+    }, [])
 
     const cuadernos = categories.find((category) => normalizarTexto(category.nombre) === "cuadernos")
     const productosCuadernos = cuadernos
@@ -80,7 +80,6 @@ export function Home(){
                     error={errorCategorias}
                     contexto="cargar-categorias"
                     operacion="leer"
-                    onRetry={cargarCategorias}
                 />
             </div>
         )}
@@ -98,7 +97,6 @@ export function Home(){
                         error={errorProductos}
                         contexto="cargar-productos"
                         operacion="leer"
-                        onRetry={cargarProductos}
                     />
                 ) : !cargandoProductos && productosDestacados.length === 0 ? (
                     <EmptyState

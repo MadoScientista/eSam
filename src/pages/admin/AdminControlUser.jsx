@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { UsersTable } from "../../components/UsersTable"
 import { TableCard } from "../../components/TableCard"
@@ -11,21 +11,20 @@ export function AdminControlUser() {
     const [busqueda, setBusqueda] = useState("")
     const [errorCarga, setErrorCarga] = useState(null)
 
-    const cargarUsuarios = useCallback(async () => {
-        setErrorCarga(null)
-
-        try {
-            const data = await obtenerUsuarios()
-            setUsers(data)
-        } catch (error) {
-            console.error("Error al cargar usuarios", error)
-            setErrorCarga(error)
-        }
-    }, [])
-
     useEffect(() => {
+        const cargarUsuarios = async () => {
+            setErrorCarga(null)
+
+            try {
+                const data = await obtenerUsuarios()
+                setUsers(data)
+            } catch (error) {
+                console.error("Error al cargar usuarios", error)
+                setErrorCarga(error)
+            }
+        }
         cargarUsuarios()
-    }, [cargarUsuarios])
+    }, [])
 
     const handleClick = (id) => {
         navigate(`${id}`)
@@ -56,7 +55,6 @@ export function AdminControlUser() {
                     error={errorCarga}
                     contexto="cargar-usuarios"
                     operacion="leer"
-                    onRetry={cargarUsuarios}
                 />
             ) : (
                 <TableCard

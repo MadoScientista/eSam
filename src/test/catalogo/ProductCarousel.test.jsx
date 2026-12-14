@@ -11,7 +11,7 @@ vi.mock("bootstrap", () => ({
         constructor() {}
         dispose() {}
         static getOrCreateInstance() {
-            return { show() {} }
+            return { show() {}, dispose() {} }
         }
     }
 }))

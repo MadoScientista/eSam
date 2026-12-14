@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 // Mock de Bootstrap: jsdom no implementa las transiciones del Toast, así que se
 // reemplaza por una clase vacía que solo permite montar el componente y mostrar.
@@ -9,7 +9,7 @@ vi.mock("bootstrap", () => ({
         constructor() {}
         dispose() {}
         static getOrCreateInstance() {
-            return { show() {} }
+            return { show() {}, dispose() {} }
         }
     }
 }))
@@ -24,6 +24,10 @@ vi.mock("../../services/productoService", () => ({
 import { obtenerProductoPorId, obtenerProductos } from "../../services/productoService"
 import { ProductDetails } from "../../pages/ProductDetails"
 import { CartProvider } from "../../context/CartProvider"
+import {
+    PageErrorNotificationsProvider,
+    PageErrorToast
+} from "../../components/PageErrorNotifications"
 
 // Factoría de productos: la misma forma mínima que esperan ProductCard, el
 // detalle (categorías, imágenes, stock) y productosRecomendados.
@@ -44,13 +48,16 @@ const product = (id, nombre, precio, stock = 5, categorias = []) => ({
 // del botón y de las tarjetas) y MemoryRouter con la ruta del detalle.
 const renderProductDetails = (id = "1") =>
     render(
-        <CartProvider>
-            <MemoryRouter initialEntries={[`/detalleProducto/${id}`]}>
-                <Routes>
-                    <Route path="/detalleProducto/:idProducto" element={<ProductDetails />} />
-                </Routes>
-            </MemoryRouter>
-        </CartProvider>
+        <PageErrorNotificationsProvider>
+            <PageErrorToast />
+            <CartProvider>
+                <MemoryRouter initialEntries={[`/detalleProducto/${id}`]}>
+                    <Routes>
+                        <Route path="/detalleProducto/:idProducto" element={<ProductDetails />} />
+                    </Routes>
+                </MemoryRouter>
+            </CartProvider>
+        </PageErrorNotificationsProvider>
     )
 
 describe("ProductDetails", () => {
@@ -60,6 +67,10 @@ describe("ProductDetails", () => {
         localStorage.clear()
         vi.resetAllMocks()
         window.scrollTo = vi.fn()
+    })
+
+    afterEach(() => {
+        vi.restoreAllMocks()
     })
 
     it("Carga el producto por su id y muestra su información y stock", async () => {
@@ -96,7 +107,11 @@ describe("ProductDetails", () => {
 
         // El título del toast va en un <strong> aparte, así que la aserción usa
         // el rol alert y verifica el texto completo del cuerpo.
-        expect(screen.getByRole("alert")).toHaveTextContent("Carrito: Cuaderno agregado al carrito.")
+        const toast = screen.getByRole("alert")
+        expect(toast).toHaveTextContent("Carrito: Cuaderno agregado al carrito.")
+
+        fireEvent(toast, new Event("hidden.bs.toast"))
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument()
     })
 
     it("Deshabilita Añadir cuando el carrito agota el stock disponible", async () => {
@@ -193,6 +208,21 @@ describe("ProductDetails", () => {
         await screen.findByRole("button", { name: "Añadir" })
         expect(screen.getByRole("button", { name: "Añadir" })).toBeDisabled()
         expect(consoleSpy).toHaveBeenCalledWith("Error al cargar producto", error)
-        consoleSpy.mockRestore()
+    })
+
+    it("Muestra en el toast que el producto no existe cuando responde 404", async () => {
+        const error = new Error("detalle interno")
+        error.status = 404
+        obtenerProductoPorId.mockRejectedValue(error)
+        obtenerProductos.mockResolvedValue([])
+        vi.spyOn(console, "error").mockImplementation(() => {})
+
+        renderProductDetails("404")
+
+        const toast = await screen.findByRole("alert")
+        expect(toast).toHaveTextContent("No encontramos este producto")
+        expect(toast).toHaveTextContent("Puede que ya no esté disponible")
+        expect(toast).not.toHaveTextContent("Recarga la página")
+        expect(toast).not.toHaveTextContent("detalle interno")
     })
 })

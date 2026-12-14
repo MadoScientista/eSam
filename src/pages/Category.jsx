@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CategoryBanner } from "../components/CategoryBanner";
 import { EmptyState } from "../components/EmptyState";
@@ -18,31 +18,31 @@ export function Category(){
     const [errorDatos, setErrorDatos] = useState(null)
     const [cargandoDatos, setCargandoDatos] = useState(true)
 
-    const cargarDatos = useCallback(async () => {
-        setErrorDatos(null)
-        setCargandoDatos(true)
-
-        try{
-            // Ambas consultas se resuelven juntas: la página necesita las
-            // categorías para los títulos y los productos para las filas.
-            const [categoriasData, productosData] = await Promise.all([
-                obtenerCategorias(),
-                obtenerProductos()
-            ])
-
-            setCategories(categoriasData)
-            setProducts(productosData)
-        }catch(error){
-            console.error("Error al cargar categorias", error)
-            setErrorDatos(error)
-        }finally{
-            setCargandoDatos(false)
-        }
-    }, [])
-
     useEffect(() => {
+        const cargarDatos = async () => {
+            setErrorDatos(null)
+            setCargandoDatos(true)
+
+            try{
+                // Ambas consultas se resuelven juntas: la página necesita las
+                // categorías para los títulos y los productos para las filas.
+                const [categoriasData, productosData] = await Promise.all([
+                    obtenerCategorias(),
+                    obtenerProductos()
+                ])
+
+                setCategories(categoriasData)
+                setProducts(productosData)
+            }catch(error){
+                console.error("Error al cargar categorias", error)
+                setErrorDatos(error)
+            }finally{
+                setCargandoDatos(false)
+            }
+        }
+
         cargarDatos()
-    }, [cargarDatos])
+    }, [])
 
     // Arriba van los accesos rápidos y abajo un bloque por categoría, así que
     // ambas listas parten de las mismas categorías raíz.
@@ -77,7 +77,6 @@ export function Category(){
                         error={errorDatos}
                         contexto="cargar-categorias"
                         operacion="leer"
-                        onRetry={cargarDatos}
                     />
                 ) : (
                     <>

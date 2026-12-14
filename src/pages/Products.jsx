@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ProductList } from '../components/ProductList'
 import { ProductToolbar } from '../components/ProductToolbar'
@@ -25,29 +25,28 @@ export function Products(){
     const [precioMin, setPrecioMin] = useState("")
     const [precioMax, setPrecioMax] = useState("")
 
-    const cargarDatos = useCallback(async () => {
-        setErrorDatos(null)
-        setCargandoDatos(true)
+    useEffect(() => {
+        const cargarDatos = async () => {
+            setErrorDatos(null)
+            setCargandoDatos(true)
 
-        try{
-            const [productosData, categoriasData] = await Promise.all([
-                obtenerProductos(),
-                obtenerCategorias()
-            ])
+            try{
+                const [productosData, categoriasData] = await Promise.all([
+                    obtenerProductos(),
+                    obtenerCategorias()
+                ])
 
-            setProducts(productosData)
-            setCategories(categoriasData)
-        }catch(error){
-            console.error("Error al cargar productos", error)
-            setErrorDatos(error)
-        }finally{
-            setCargandoDatos(false)
+                setProducts(productosData)
+                setCategories(categoriasData)
+            }catch(error){
+                console.error("Error al cargar productos", error)
+                setErrorDatos(error)
+            }finally{
+                setCargandoDatos(false)
+            }
         }
-    }, [])
-
-    useEffect(()=>{
         cargarDatos()
-    },[cargarDatos])
+    }, [])
 
     // Las tarjetas de la página de categorías llegan con ?categoria=<id>. Se acepta
     // más de uno separadas por coma para que el enlace siga siendo un solo clic.
@@ -135,7 +134,6 @@ export function Products(){
                 error={errorDatos}
                 contexto="cargar-productos"
                 operacion="leer"
-                onRetry={cargarDatos}
             />
         ) : null}
 

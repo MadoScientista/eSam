@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { MarcasTable } from "../../components/MarcasTable"
 import { TableCard } from "../../components/TableCard"
@@ -14,21 +14,20 @@ export function AdminControlMarca() {
     const [busqueda, setBusqueda] = useState("")
     const [errorCarga, setErrorCarga] = useState(null)
 
-    const cargarMarcas = useCallback(async () => {
-        setErrorCarga(null)
-
-        try {
-            const data = await obtenerMarcas()
-            setMarcas(Array.isArray(data) ? data : [])
-        } catch (error) {
-            console.error("Error al cargar marcas", error)
-            setErrorCarga(error)
-        }
-    }, [])
-
     useEffect(() => {
+        const cargarMarcas = async () => {
+            setErrorCarga(null)
+
+            try {
+                const data = await obtenerMarcas()
+                setMarcas(Array.isArray(data) ? data : [])
+            } catch (error) {
+                console.error("Error al cargar marcas", error)
+                setErrorCarga(error)
+            }
+        }
         cargarMarcas()
-    }, [cargarMarcas])
+    }, [])
 
     const handleClick = (idMarca) => {
         navigate(`${idMarca}`)
@@ -55,7 +54,6 @@ export function AdminControlMarca() {
                     error={errorCarga}
                     contexto="cargar-marcas"
                     operacion="leer"
-                    onRetry={cargarMarcas}
                 />
             ) : (
                 <TableCard

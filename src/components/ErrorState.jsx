@@ -31,8 +31,6 @@ export function ErrorState({
     operacion,
     titulo,
     mensaje,
-    onRetry,
-    retryLabel,
     children,
     compact = false,
     className = ""
@@ -88,7 +86,6 @@ export function ErrorState({
     if (esErrorDeCarga) return null
 
     const icono = ICONOS[clasificado.tipo] ?? "bi-exclamation-circle"
-    const puedeReintentar = Boolean(onRetry) && clasificado.reintentable !== false
 
     return (
         <div
@@ -105,17 +102,6 @@ export function ErrorState({
                 {mensajeVisible && <p className="esam-error-state-message">{mensajeVisible}</p>}
                 {children && <div className="esam-error-state-extra">{children}</div>}
             </div>
-
-            {puedeReintentar && (
-                <button
-                    type="button"
-                    className="btn btn-sm btn-outline-dark esam-error-state-retry"
-                    onClick={onRetry}
-                >
-                    <i className="bi bi-arrow-clockwise me-1" aria-hidden="true" />
-                    {retryLabel ?? clasificado.accion ?? "Reintentar"}
-                </button>
-            )}
         </div>
     )
 }

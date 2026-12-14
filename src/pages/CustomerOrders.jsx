@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { EmptyState } from "../components/EmptyState"
 import { ErrorState } from "../components/ErrorState"
@@ -22,29 +22,28 @@ export function CustomerOrders() {
     const [cargando, setCargando] = useState(true)
     const [error, setError] = useState(null)
 
-    const cargarPedidos = useCallback(async () => {
-        setCargando(true)
-        setError(null)
-
-        try {
-            const data = await obtenerMisPedidos()
-
-            if (!Array.isArray(data)) {
-                throw new Error("El servidor devolvió un formato de pedidos inesperado.")
-            }
-
-            setPedidos(data)
-        } catch (errorCarga) {
-            console.error("Error al cargar pedidos", errorCarga)
-            setError(errorCarga)
-        } finally {
-            setCargando(false)
-        }
-    }, [])
-
     useEffect(() => {
+        const cargarPedidos = async () => {
+            setCargando(true)
+            setError(null)
+
+            try {
+                const data = await obtenerMisPedidos()
+
+                if (!Array.isArray(data)) {
+                    throw new Error("El servidor devolvió un formato de pedidos inesperado.")
+                }
+
+                setPedidos(data)
+            } catch (errorCarga) {
+                console.error("Error al cargar pedidos", errorCarga)
+                setError(errorCarga)
+            } finally {
+                setCargando(false)
+            }
+        }
         cargarPedidos()
-    }, [cargarPedidos])
+    }, [])
 
     return (
         <div className="container py-4">
@@ -58,7 +57,6 @@ export function CustomerOrders() {
                     error={error}
                     contexto="cargar-pedidos"
                     operacion="leer"
-                    onRetry={cargarPedidos}
                 />
             ) : cargando ? (
                 <p>Cargando pedidos...</p>

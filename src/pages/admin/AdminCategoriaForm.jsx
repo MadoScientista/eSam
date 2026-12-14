@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { AlertMessage } from "../../components/AlertMessage"
 import { ErrorState } from "../../components/ErrorState"
@@ -26,21 +26,20 @@ export function AdminCategoriaForm() {
     const [cargando, setCargando] = useState(false)
     const [errorCarga, setErrorCarga] = useState(null)
 
-    const cargarCategorias = useCallback(async () => {
-        setErrorCarga(null)
-
-        try {
-            const data = await obtenerCategorias()
-            setCategorias(Array.isArray(data) ? data : [])
-        } catch (error) {
-            console.error("Error al cargar categorías", error)
-            setErrorCarga(error)
-        }
-    }, [])
-
     useEffect(() => {
+        const cargarCategorias = async () => {
+            setErrorCarga(null)
+
+            try {
+                const data = await obtenerCategorias()
+                setCategorias(Array.isArray(data) ? data : [])
+            } catch (error) {
+                console.error("Error al cargar categorías", error)
+                setErrorCarga(error)
+            }
+        }
         cargarCategorias()
-    }, [cargarCategorias])
+    }, [])
 
     const propia = categorias.find((c) => String(c.idCategoria) === String(idCategoria))
 
@@ -195,7 +194,6 @@ export function AdminCategoriaForm() {
                     error={errorCarga}
                     contexto="cargar-categorias"
                     operacion="leer"
-                    onRetry={cargarCategorias}
                 />
             )}
 

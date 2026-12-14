@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertMessage } from "../../components/AlertMessage";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { ErrorState } from "../../components/ErrorState";
@@ -68,29 +68,28 @@ export function AdminOrders() {
     const [ordenDetalle, setOrdenDetalle] = useState(null);
     const [procesando, setProcesando] = useState(false);
 
-    const cargarOrdenes = useCallback(async () => {
-        setCargando(true);
-        setError(null);
-
-        try {
-            const data = await obtenerPedidosAdmin();
-
-            if (!Array.isArray(data)) {
-                throw new Error("El servidor devolvió un formato de órdenes inesperado.");
-            }
-
-            setOrdenes(data);
-        } catch (errorCarga) {
-            console.error("Error al cargar órdenes", errorCarga);
-            setError(errorCarga);
-        } finally {
-            setCargando(false);
-        }
-    }, []);
-
     useEffect(() => {
+        const cargarOrdenes = async () => {
+            setCargando(true);
+            setError(null);
+
+            try {
+                const data = await obtenerPedidosAdmin();
+
+                if (!Array.isArray(data)) {
+                    throw new Error("El servidor devolvió un formato de órdenes inesperado.");
+                }
+
+                setOrdenes(data);
+            } catch (errorCarga) {
+                console.error("Error al cargar órdenes", errorCarga);
+                setError(errorCarga);
+            } finally {
+                setCargando(false);
+            }
+        };
         cargarOrdenes();
-    }, [cargarOrdenes]);
+    }, []);
 
     const cerrarModal = () => {
         if (procesando) return;
@@ -153,7 +152,6 @@ export function AdminOrders() {
                     error={error}
                     contexto="cargar-ordenes"
                     operacion="leer"
-                    onRetry={cargarOrdenes}
                 />
             ) : (
             <TableCard title="Todas las órdenes" subtitle="Listado general de compras de la tienda">

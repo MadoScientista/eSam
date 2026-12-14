@@ -24,9 +24,6 @@ export function PerfilCompradorForm({ paraCompra = false, onSuccess }) {
     const [guardando, setGuardando] = useState(false)
     const [mensaje, setMensaje] = useState(null)
     const [errorCarga, setErrorCarga] = useState(null)
-    const [intentoCarga, setIntentoCarga] = useState(0)
-
-    const reintentarCarga = () => setIntentoCarga((valor) => valor + 1)
 
     useEffect(() => {
         let activo = true
@@ -56,7 +53,7 @@ export function PerfilCompradorForm({ paraCompra = false, onSuccess }) {
             })
 
         return () => { activo = false }
-    }, [intentoCarga])
+    }, [])
 
     const actualizarCampo = (event) => {
         const { name, value } = event.target
@@ -132,7 +129,6 @@ export function PerfilCompradorForm({ paraCompra = false, onSuccess }) {
                         error={errorCarga}
                         contexto="cargar-perfil"
                         operacion="leer"
-                        onRetry={reintentarCarga}
                     />
                 )}
 

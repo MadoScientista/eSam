@@ -22,7 +22,6 @@ export function RegisterForm({ idUsuario, esAdmin = false, wideLayout = false })
         mensajeAlerta,
         setMensajeAlerta,
         errorCarga,
-        reintentarCarga,
         handleChange,
         handleChangeRut,
         construirPayload,
@@ -111,7 +110,6 @@ export function RegisterForm({ idUsuario, esAdmin = false, wideLayout = false })
                         error={errorCarga.error}
                         contexto={errorCarga.contexto}
                         operacion="leer"
-                        onRetry={reintentarCarga}
                     />
                 )}
 

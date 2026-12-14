@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { AlertMessage } from "../components/AlertMessage"
 import { ConfirmModal } from "../components/ConfirmModal"
@@ -57,11 +57,9 @@ export function CustomerProfile() {
     const [pedidos, setPedidos] = useState([])
     const [cargandoPedidos, setCargandoPedidos] = useState(true)
     const [errorPedidos, setErrorPedidos] = useState(null)
-    const [intentoPedidos, setIntentoPedidos] = useState(0)
     const [direcciones, setDirecciones] = useState([])
     const [cargandoDirecciones, setCargandoDirecciones] = useState(true)
     const [errorDirecciones, setErrorDirecciones] = useState(null)
-    const [intentoDirecciones, setIntentoDirecciones] = useState(0)
     const [regionesComunas, setRegionesComunas] = useState([])
     const [formulario, setFormulario] = useState(formularioVacio)
     const [direccionEditada, setDireccionEditada] = useState(null)
@@ -72,81 +70,76 @@ export function CustomerProfile() {
     const [eliminandoDireccion, setEliminandoDireccion] = useState(false)
     const [mensajeDireccion, setMensajeDireccion] = useState(null)
 
-    const reintentarPedidos = () => setIntentoPedidos((valor) => valor + 1)
-    const reintentarDirecciones = () => setIntentoDirecciones((valor) => valor + 1)
+    useEffect(() => {
+        const cargarPedidos = async () => {
+            setCargandoPedidos(true)
+            setErrorPedidos(null)
 
-    const cargarPedidos = useCallback(async () => {
-        setCargandoPedidos(true)
-        setErrorPedidos(null)
-
-        try {
-            const resumenes = await obtenerMisPedidos()
-            if (!Array.isArray(resumenes)) {
-                throw new Error("El servidor devolvió un formato de pedidos inesperado.")
-            }
-
-            const recientes = await Promise.all(resumenes.slice(0, 3).map(async (resumen) => {
-                try {
-                    const pedido = await obtenerMiPedido(resumen.idPedido)
-                    const primerArticulo = pedido?.detalles?.[0] ?? null
-                    let producto = primerArticulo?.producto ?? null
-                    const idProducto = primerArticulo?.idProducto ?? producto?.idProducto
-
-                    if (!producto && idProducto != null) {
-                        producto = await obtenerProductoPorId(idProducto)
-                    }
-
-                    const cantidad = (pedido?.detalles ?? []).reduce(
-                        (total, articulo) => total + Number(articulo.cantidad ?? 0),
-                        0
-                    )
-
-                    return {
-                        ...resumen,
-                        detalles: pedido?.detalles ?? [],
-                        producto,
-                        cantidadProductos: cantidad || Number(resumen.cantidadItems) || 0
-                    }
-                } catch (error) {
-                    console.error(`Error al cargar el detalle del pedido ${resumen.idPedido}`, error)
-                    return { ...resumen, errorDetalle: true }
+            try {
+                const resumenes = await obtenerMisPedidos()
+                if (!Array.isArray(resumenes)) {
+                    throw new Error("El servidor devolvió un formato de pedidos inesperado.")
                 }
-            }))
 
-            setPedidos(recientes)
-        } catch (error) {
-            console.error("Error al cargar pedidos recientes", error)
-            setErrorPedidos(error)
-        } finally {
-            setCargandoPedidos(false)
-        }
-    }, [])
+                const recientes = await Promise.all(resumenes.slice(0, 3).map(async (resumen) => {
+                    try {
+                        const pedido = await obtenerMiPedido(resumen.idPedido)
+                        const primerArticulo = pedido?.detalles?.[0] ?? null
+                        let producto = primerArticulo?.producto ?? null
+                        const idProducto = primerArticulo?.idProducto ?? producto?.idProducto
 
-    useEffect(() => {
-        cargarPedidos()
-    }, [cargarPedidos, intentoPedidos])
+                        if (!producto && idProducto != null) {
+                            producto = await obtenerProductoPorId(idProducto)
+                        }
 
-    const cargarDirecciones = useCallback(async () => {
-        setCargandoDirecciones(true)
-        setErrorDirecciones(null)
+                        const cantidad = (pedido?.detalles ?? []).reduce(
+                            (total, articulo) => total + Number(articulo.cantidad ?? 0),
+                            0
+                        )
 
-        try {
-            const data = await obtenerDirecciones()
-            if (!Array.isArray(data)) {
-                throw new Error("El servidor devolvió un formato de direcciones inesperado.")
+                        return {
+                            ...resumen,
+                            detalles: pedido?.detalles ?? [],
+                            producto,
+                            cantidadProductos: cantidad || Number(resumen.cantidadItems) || 0
+                        }
+                    } catch (error) {
+                        console.error(`Error al cargar el detalle del pedido ${resumen.idPedido}`, error)
+                        return { ...resumen, errorDetalle: true }
+                    }
+                }))
+
+                setPedidos(recientes)
+            } catch (error) {
+                console.error("Error al cargar pedidos recientes", error)
+                setErrorPedidos(error)
+            } finally {
+                setCargandoPedidos(false)
             }
-            setDirecciones(data)
-        } catch (error) {
-            console.error("Error al cargar direcciones", error)
-            setErrorDirecciones(error)
-        } finally {
-            setCargandoDirecciones(false)
         }
+        cargarPedidos()
     }, [])
 
     useEffect(() => {
+        const cargarDirecciones = async () => {
+            setCargandoDirecciones(true)
+            setErrorDirecciones(null)
+
+            try {
+                const data = await obtenerDirecciones()
+                if (!Array.isArray(data)) {
+                    throw new Error("El servidor devolvió un formato de direcciones inesperado.")
+                }
+                setDirecciones(data)
+            } catch (error) {
+                console.error("Error al cargar direcciones", error)
+                setErrorDirecciones(error)
+            } finally {
+                setCargandoDirecciones(false)
+            }
+        }
         cargarDirecciones()
-    }, [cargarDirecciones, intentoDirecciones])
+    }, [])
 
     const comunas = useMemo(() => {
         const region = regionesComunas.find((item) => String(item.idRegion) === formulario.idRegion)
@@ -354,7 +347,6 @@ export function CustomerProfile() {
                         error={errorPedidos}
                         contexto="cargar-pedidos"
                         operacion="leer"
-                        onRetry={reintentarPedidos}
                     />
                 ) : cargandoPedidos ? (
                     <p className="customer-profile-muted">Cargando tus pedidos...</p>
@@ -512,7 +504,6 @@ export function CustomerProfile() {
                         error={errorDirecciones}
                         contexto="cargar-direcciones"
                         operacion="leer"
-                        onRetry={reintentarDirecciones}
                     />
                 ) : cargandoDirecciones ? (
                     <p className="customer-profile-muted">Cargando direcciones...</p>

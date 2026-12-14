@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { nombreRol, tieneRol, useAuth } from "../../context/authContext";
 import { obtenerPedidosAdmin } from "../../services/pedidoService";
@@ -57,38 +57,37 @@ export function AdminDashboard() {
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState(null);
 
-    const cargarResumen = useCallback(async () => {
-        setCargando(true);
-        setError(null);
-
-        try {
-            const [ordenes, productos, usuarios] = await Promise.all([
-                obtenerPedidosAdmin(),
-                obtenerProductos(),
-                esAdmin ? obtenerUsuarios() : Promise.resolve(null),
-            ]);
-
-            if (!Array.isArray(ordenes) || !Array.isArray(productos) || (esAdmin && !Array.isArray(usuarios))) {
-                throw new Error("El servidor devolvió un formato de datos inesperado.");
-            }
-
-            setResumen({
-                ordenes: ordenes.length,
-                productosConStock: productos.filter((producto) => Number(producto.stock) > 0).length,
-                productosTotales: productos.length,
-                ...(esAdmin ? { usuarios: contarRoles(usuarios) } : {}),
-            });
-        } catch (errorCarga) {
-            console.error("Error al cargar el resumen de administración", errorCarga);
-            setError(errorCarga);
-        } finally {
-            setCargando(false);
-        }
-    }, [esAdmin]);
-
     useEffect(() => {
+        const cargarResumen = async () => {
+            setCargando(true);
+            setError(null);
+
+            try {
+                const [ordenes, productos, usuarios] = await Promise.all([
+                    obtenerPedidosAdmin(),
+                    obtenerProductos(),
+                    esAdmin ? obtenerUsuarios() : Promise.resolve(null),
+                ]);
+
+                if (!Array.isArray(ordenes) || !Array.isArray(productos) || (esAdmin && !Array.isArray(usuarios))) {
+                    throw new Error("El servidor devolvió un formato de datos inesperado.");
+                }
+
+                setResumen({
+                    ordenes: ordenes.length,
+                    productosConStock: productos.filter((producto) => Number(producto.stock) > 0).length,
+                    productosTotales: productos.length,
+                    ...(esAdmin ? { usuarios: contarRoles(usuarios) } : {}),
+                });
+            } catch (errorCarga) {
+                console.error("Error al cargar el resumen de administración", errorCarga);
+                setError(errorCarga);
+            } finally {
+                setCargando(false);
+            }
+        };
         cargarResumen();
-    }, [cargarResumen]);
+    }, [esAdmin]);
 
     return (
         <div className="admin-page">
@@ -109,7 +108,6 @@ export function AdminDashboard() {
                     error={error}
                     contexto="cargar-resumen"
                     operacion="leer"
-                    onRetry={cargarResumen}
                 />
             )}
 

@@ -1,26 +1,32 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Toast as BootstrapToast } from "bootstrap"
 
 export function Toast({ trigger = 0, message, title = "Carrito", delay = 3000 }) {
     const toastRef = useRef(null)
+    const [oculto, setOculto] = useState(false)
 
     useEffect(() => {
-        const element = toastRef.current
-        if (!element) return
-
-        const instancia = new BootstrapToast(element, { autohide: true, delay })
-
-        return () => instancia.dispose()
-    }, [delay])
-
-    useEffect(() => {
-        if (trigger <= 0) return
-
-        const element = toastRef.current
-        if (!element) return
-
-        BootstrapToast.getOrCreateInstance(element).show()
+        setOculto(false)
     }, [trigger])
+
+    useEffect(() => {
+        if (trigger <= 0 || oculto) return undefined
+
+        const element = toastRef.current
+        if (!element) return undefined
+
+        const instancia = BootstrapToast.getOrCreateInstance(element, { autohide: true, delay })
+        const ocultarToast = () => setOculto(true)
+        element.addEventListener("hidden.bs.toast", ocultarToast)
+        instancia.show()
+
+        return () => {
+            element.removeEventListener("hidden.bs.toast", ocultarToast)
+            instancia.dispose()
+        }
+    }, [delay, oculto, trigger])
+
+    if (trigger <= 0 || oculto) return null
 
     return (
         <div

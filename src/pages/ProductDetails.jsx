@@ -1,7 +1,7 @@
 import { useParams } from "react-router-dom"
 import { ProductCarousel } from "../components/ProductCarousel"
 import { ErrorState } from "../components/ErrorState"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { obtenerProductos, obtenerProductoPorId } from "../services/productoService"
 import { useCart } from "../context/cartContext"
 import { Toast } from "../components/Toast"
@@ -21,38 +21,36 @@ export function ProductDetails(){
 
     const { cart, addProduct } = useCart()
 
-    const cargarProducto = useCallback(async () => {
-        setErrorProducto(null)
+    useEffect(() => {
+        const cargarProducto = async () => {
+            setErrorProducto(null)
 
-        try{
-            const data = await obtenerProductoPorId(idProducto)
-            setProduct(data)
-        }catch(error){
-            console.error("Error al cargar producto", error)
-            setErrorProducto(error)
+            try{
+                const data = await obtenerProductoPorId(idProducto)
+                setProduct(data)
+            }catch(error){
+                console.error("Error al cargar producto", error)
+                setErrorProducto(error)
+            }
         }
-    }, [idProducto])
-
-    const cargarProductos = useCallback(async () => {
-        setErrorRelacionados(null)
-
-        try{
-            const data = await obtenerProductos()
-            setProducts(data)
-        }catch(error){
-            console.error("Error al cargar producto", error)
-            setErrorRelacionados(error)
-        }
-    }, [])
-
-    useEffect(()=>{
         window.scrollTo(0,0)
         cargarProducto()
-    },[cargarProducto])
+    }, [idProducto])
 
-    useEffect(()=>{
+    useEffect(() => {
+        const cargarProductos = async () => {
+            setErrorRelacionados(null)
+
+            try{
+                const data = await obtenerProductos()
+                setProducts(data)
+            }catch(error){
+                console.error("Error al cargar producto", error)
+                setErrorRelacionados(error)
+            }
+        }
         cargarProductos()
-    },[cargarProductos])
+    }, [])
 
     const handleClick = () => {
         addProduct(product, cantidad)
@@ -98,7 +96,6 @@ export function ProductDetails(){
                 error={errorProducto}
                 contexto="cargar-producto"
                 operacion="leer"
-                onRetry={cargarProducto}
             />
         )}
         <div className="row g-5 align-items-start">
@@ -166,7 +163,6 @@ export function ProductDetails(){
                     error={errorRelacionados}
                     contexto="cargar-relacionados"
                     operacion="leer"
-                    onRetry={cargarProductos}
                 />
             ) : relacionados.length > 0 ? (
                 <ProductCarousel products={relacionados}/>
@@ -174,7 +170,9 @@ export function ProductDetails(){
                 <p className="text-secondary">No hay otros productos relacionados por ahora.</p>
             )}
         </div>
-        <Toast trigger={toastTrigger} message={`${product?.nombre ?? ""} agregado al carrito.`} />
+        {toastTrigger > 0 && (
+            <Toast trigger={toastTrigger} message={`${product?.nombre ?? ""} agregado al carrito.`} />
+        )}
     </div>
     )
 }

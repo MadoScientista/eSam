@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { CategoriasTable } from "../../components/CategoriasTable"
 import { TableCard } from "../../components/TableCard"
@@ -14,21 +14,20 @@ export function AdminControlCategoria() {
     const [busqueda, setBusqueda] = useState("")
     const [errorCarga, setErrorCarga] = useState(null)
 
-    const cargarCategorias = useCallback(async () => {
-        setErrorCarga(null)
-
-        try {
-            const data = await obtenerCategorias()
-            setCategorias(Array.isArray(data) ? data : [])
-        } catch (error) {
-            console.error("Error al cargar categorías", error)
-            setErrorCarga(error)
-        }
-    }, [])
-
     useEffect(() => {
+        const cargarCategorias = async () => {
+            setErrorCarga(null)
+
+            try {
+                const data = await obtenerCategorias()
+                setCategorias(Array.isArray(data) ? data : [])
+            } catch (error) {
+                console.error("Error al cargar categorías", error)
+                setErrorCarga(error)
+            }
+        }
         cargarCategorias()
-    }, [cargarCategorias])
+    }, [])
 
     const handleClick = (idCategoria) => {
         navigate(`${idCategoria}`)
@@ -55,7 +54,6 @@ export function AdminControlCategoria() {
                     error={errorCarga}
                     contexto="cargar-categorias"
                     operacion="leer"
-                    onRetry={cargarCategorias}
                 />
             ) : (
                 <TableCard
